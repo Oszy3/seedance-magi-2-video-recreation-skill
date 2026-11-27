@@ -1,0 +1,24 @@
+# Opcional: medición automática de personas (tools/medir_personas.py). Sin esto el flujo sigue con anotación manual.
+ai-edge-litert
+numpy
+pillow
+# El modelo EfficientDet-Lite0 (7 MB) se descarga solo, la primera vez, a ~/.cache/seedance-tools/ (storage.googleapis.com).
+
+# tools/prepaso.py (partitura de acciones): entorno aislado con MediaPipe (no toca el Python del sistema):
+#   py -m venv ~/.cache/seedance-tools/venv-mp && ~/.cache/seedance-tools/venv-mp/Scripts/python.exe -m pip install mediapipe pillow
+# y 3 modelos (~21 MB) en ~/.cache/seedance-tools/models/ desde storage.googleapis.com/mediapipe-models/ (pose_landmarker_full, face_landmarker, hand_landmarker).
+
+# tools/audiopaso.py y tools/sonidos.py (audio mejorado), entorno aislado ~/.cache/seedance-tools/venv-audio (~1.1 GB):
+#   py -m venv ~/.cache/seedance-tools/venv-audio
+#   venv-audio/Scripts/python.exe -m pip install faster-whisper numpy scipy soundfile
+#   venv-audio/Scripts/python.exe -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+#   venv-audio/Scripts/python.exe -m pip install demucs soundfile
+#   (los modelos de Whisper y Demucs se descargan solos la primera vez; faster-whisper lee con soundfile porque PyAV chocaba con torchaudio)
+# YAMNet (4 MB) en ~/.cache/seedance-tools/models/yamnet.tflite desde storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/latest/
+# y soundfile en el entorno de MediaPipe (venv-mp).
+
+# tools/objetos.py (seguimiento de objetos), entorno aislado ~/.cache/seedance-tools/venv-yolo (~1.1 GB):
+#   py -m venv ~/.cache/seedance-tools/venv-yolo
+#   venv-yolo/Scripts/python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#   venv-yolo/Scripts/python.exe -m pip install ultralytics lap
+#   modelo yolo11n.pt (5.4 MB) en ~/.cache/seedance-tools/models/ (se descarga de github.com/ultralytics/assets la primera vez)

@@ -1,0 +1,45 @@
+"""Project settings (project.json in the project root). Every value has a safe default.
+
+project.json example (see assets/project-template/project.example.json):
+{
+  "audit": {
+    "max_audits": 1,            # audits per video (1 = one full audit; raise it only if your plan allows)
+    "auditor_model": "opus",    # model for the main auditor
+    "auditor_effort": "high",   # low | medium | high | xhigh | max
+    "spot_model": "opus",       # model for an optional spot (targeted) audit
+    "spot_effort": "high",
+    "max_parallel": 1           # videos audited at the same time (1-2 on a Pro plan)
+  },
+  "video": {"max_clip_seconds": 30}   # longest clip your Seedance platform accepts
+}
+"""
+import json
+import os
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+DEFAULTS = {
+    "audit": {"max_audits": 1, "auditor_model": "opus", "auditor_effort": "high",
+              "spot_model": "opus", "spot_effort": "high", "max_parallel": 1},
+    "video": {"max_clip_seconds": 30},
+}
+
+
+def load():
+    cfg = {k: dict(v) for k, v in DEFAULTS.items()}
+    try:
+        with open(os.path.join(ROOT, "project.json"), encoding="utf-8") as f:
+            user = json.load(f)
+    except (OSError, ValueError):
+        user = {}
+    for section, values in user.items():
+        if isinstance(values, dict) and section in cfg:
+            cfg[section].update(values)
+    return cfg
+
+
+def audit(key):
+    return load()["audit"][key]
+
+
+def video(key):
+    return load()["video"][key]

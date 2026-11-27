@@ -1,0 +1,12 @@
+{
+  "_comment": "Copy as model.json in the project root and fill it in for your own model/character. An empty field turns its lint check off.",
+  "name": "Ava",
+  "character_handle": "@ava",
+  "age": "26",
+  "hair": "dark brown, long (never written in the prompt; used to give other women different hair colors)",
+  "reference_images": "@Image 4 to @Image 8: face and body of the model",
+  "body_formula": "",
+  "nails": "",
+  "audience": "United States",
+  "notes": "Traits that are never written in the prompt (they come from the reference images) and wardrobe preferences for this model."
+}

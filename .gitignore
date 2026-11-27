@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+*.key
+*.mp4
+*.mov
+evidencia/
+model.json
+project.json
+TRANSLATION-BRIEF.md
+seedance-video-recreation/references/_rules-part*.md

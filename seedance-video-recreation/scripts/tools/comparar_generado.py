@@ -1,0 +1,29 @@
+"""Hoja lado a lado de un video generado y su original (6 instantes), para ver diferencias de escala, encuadre y prendas.
+Uso: py tools/comparar_generado.py <generado.mp4> <original.mp4> [salida_dir]"""
+import subprocess, sys, tempfile
+from pathlib import Path
+
+def dur(p):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)], capture_output=True, text=True)
+    return float(r.stdout.strip())
+
+def hoja(video, out, n=6):
+    d = dur(video)
+    ts = [d * (i + 0.5) / n for i in range(n)]
+    tmp = Path(tempfile.mkdtemp())
+    for i, t in enumerate(ts):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", "-vf", "scale=360:-1", str(tmp / f"{i}.png")], check=True)
+    ins = []
+    for i in range(n):
+        ins += ["-i", str(tmp / f"{i}.png")]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", f"hstack={n}", str(out)], check=True)
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    gen, orig = Path(sys.argv[1]), Path(sys.argv[2])
+    sal = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(".")
+    sal.mkdir(parents=True, exist_ok=True)
+    hoja(orig, sal / "hoja-original.png")
+    hoja(gen, sal / "hoja-generado.png")
+    print(f"Hojas en {sal}: hoja-original.png y hoja-generado.png (mismos instantes relativos)")

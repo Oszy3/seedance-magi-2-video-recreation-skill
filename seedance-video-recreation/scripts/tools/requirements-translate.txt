@@ -1,0 +1,7 @@
+# tools/revision.py (hoja de revisión en español): traducción en→es sin modelos de Claude ni servicios de pago.
+# Entorno aislado ~/.cache/seedance-tools/venv-translate (argostranslate trae torch, spacy y stanza; calcula ~1 GB + ~100 MB del modelo):
+#   py -m venv ~/.cache/seedance-tools/venv-translate
+#   ~/.cache/seedance-tools/venv-translate/Scripts/python.exe -m pip install argostranslate
+#   ~/.cache/seedance-tools/venv-translate/Scripts/python.exe -c "import argostranslate.package as p; p.update_package_index(); a=[x for x in p.get_available_packages() if x.from_code=='en' and x.to_code=='es'][0]; p.install_from_path(a.download())"
+# Sin este entorno, `py tools/revision.py <id>` sigue funcionando: la hoja sale con el inglés como texto principal y un aviso.
+argostranslate

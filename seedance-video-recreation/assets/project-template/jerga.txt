@@ -1,0 +1,1 @@
+# Jerga global (R96): «regex => sugerencia»; se suma a la lista base de tools/lint_extra.py

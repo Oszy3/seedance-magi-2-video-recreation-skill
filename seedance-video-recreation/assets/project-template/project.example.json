@@ -1,0 +1,14 @@
+{
+  "_comment": "Copy as project.json in the project root. Defaults are tuned for a Claude Pro plan: one full audit per video with Opus at high effort, one video at a time.",
+  "audit": {
+    "max_audits": 1,
+    "auditor_model": "opus",
+    "auditor_effort": "high",
+    "spot_model": "opus",
+    "spot_effort": "high",
+    "max_parallel": 1
+  },
+  "video": {
+    "max_clip_seconds": 30
+  }
+}
