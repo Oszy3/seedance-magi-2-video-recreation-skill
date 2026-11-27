@@ -40,13 +40,33 @@ Claude copies the tools, rules and agents ([install guide](seedance-video-recrea
 
 ## Usage
 
+There are two ways to start it, both in Claude Code:
+
+- **Just ask.** Once installed, the skill loads by itself when your message is about recreating a video with Seedance, so you don't need to name it.
+- **Call it by name** with `/seedance-video-recreation` (useful the first time, or to make sure it is used).
+
+If the folder you are in is not a project yet, Claude asks where to set it up before copying anything.
+
 > "Recreate this video with my model: `videos/1.mp4`. She is the girl; everything else exactly as the original."
 
 > "I have 12 videos in `videos/batch1/`. Do them one by one, decide with the recommended options and collect my questions."
 
 > "Audit the prompt for video 4 again and tell me its real fidelity."
 
-Prompts end up in `prompts/<id>.md`; evidence in `evidencia/<id>/`.
+### What you get in the chat
+
+For each video Claude shows ([delivery format](seedance-video-recreation/references/delivery-format.md)):
+
+1. A **status card**: stage, audits done, last verdict, fidelity score, lint result, open questions (`tools/estado.py`).
+2. The **prompt in one code block**, ready to copy and paste into your Seedance platform, plus the clip length to choose.
+3. The **title**, a **risk table with plan B**, **editor notes** (music, captions), what could not be verified, and which later changes were not re-audited.
+4. Your **questions**, each with the recommended option.
+
+The prompt is also saved in `prompts/<id>.md`; evidence goes to `evidencia/<id>/`.
+
+### Optional status panel
+
+If you use the Claude Desktop app and want a visual dashboard (every video's stage, a fidelity bar, a Copy button, your open questions), ask Claude to build it. Instructions and a reference implementation are in [`optional-panel.md`](seedance-video-recreation/references/optional-panel.md). It is not needed: the chat shows the same information.
 
 ## Configuration (`project.json`)
 
@@ -63,10 +83,11 @@ Prompts end up in `prompts/<id>.md`; evidence in `evidencia/<id>/`.
 | Path | Content |
 |---|---|
 | `seedance-video-recreation/SKILL.md` | the instructions Claude reads |
-| `seedance-video-recreation/references/` | full and compact rules, procedure, checklist, install / model / usage / orchestration / working guides |
+| `seedance-video-recreation/references/` | full and compact rules, procedure, checklist, delivery format, install / model / usage / orchestration / optional panel / working guides |
 | `seedance-video-recreation/agents/` | generator (Sonnet), main auditor (Opus), spot auditor (Opus recommended) |
-| `seedance-video-recreation/scripts/tools/` | Python tools: evidence, measurement, linter, audit cycle, queue, review sheet |
+| `seedance-video-recreation/scripts/tools/` | Python tools: evidence, measurement, linter, audit cycle, queue, status card, review sheet |
 | `seedance-video-recreation/scripts/tests/` | tests (`python3 -m unittest discover -s tests -t .` from a set-up project) |
+| `seedance-video-recreation/assets/optional-panel/` | reference implementation of the optional Claude Desktop panel |
 | `seedance-video-recreation/assets/project-template/` | project CLAUDE.md, example config files, lint lists, a library of 600+ real mistakes, an example prompt |
 
 ## Language

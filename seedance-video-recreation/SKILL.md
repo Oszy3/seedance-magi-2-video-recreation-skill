@@ -13,7 +13,7 @@ It works with **Seedance on any platform**. The original project used Higgsfield
 
 ## Before starting: set up the project
 
-The skill needs a project folder with the tools. If the current folder has no `tools/ciclo.py`, set it up (`references/install-guide.md`):
+The skill needs a project folder with the tools. If the current folder has no `tools/ciclo.py`, **ask the user first** where to set the project up: in the current folder (only if it is empty or clearly meant for this) or in a new folder they name. Never copy files into a folder that holds other work without their yes. Then set it up (`references/install-guide.md`):
 
 1. Copy `scripts/tools/`, `scripts/tests/` and the contents of `assets/project-template/` to the project root.
 2. Copy `references/reglas-vigentes.md`, `reglas-compactas.md`, `procedimiento-completo.md`, `lista-comprobacion.md` and `referencia-historica.md` to the root (tools and agents look for them there; the Spanish file names are required by the tools).
@@ -53,7 +53,7 @@ Each step in detail: `assets/project-template/CLAUDE.md` (it becomes the project
 7. **Blind reader** (`lector.py brief|comparar`): an agent that sees only the prompt describes the scene; if its camera, count, cause or first frame differ from the sheet, the prompt is ambiguous.
 8. **Audit** with `prompt-auditor`, model and effort from `project.json` (default `opus`, `high`; pass `effort` in every `Agent` call). `ciclo.py brief <id> <n>` writes the brief: phase A blind (watch the video without the prompt) and phase B (compare). By default there is **one** full audit per video; more only if the user chose it. A **spot audit** (Opus recommended, any model: `audit.spot_model`) re-checks a few critical claims after fixes: run `CICLO_MODO=PUNTUAL py tools/ciclo.py brief <id> <n>` and launch `prompt-auditor-spot` (or `prompt-auditor`) with that brief, the spot model and effort.
 9. **Fix.** `ciclo.py consolidar <id> <n>` merges lint + report. Each finding is data to check against frames, not truth: apply what is confirmed, record interpretation mistakes with `errores.py add`, ask the "points for the user" with the recommended option.
-10. **Deliver** in the user's language: status, title, risk table, what could not be verified, what is a user order versus observed, and which changes were **not re-audited**. Show the final prompt in the chat inside **one** fenced code block, containing only the text to paste into the Seedance platform, so the user can copy it in one click; give the file path `prompts/<id>.md` too. For later edits show "before → now" and paste the full block again once the new version is final. Optional: `revision.py <id>` builds a review sheet (`evidencia/<id>/revision.html`) to compare the prompt with the video in a browser.
+10. **Deliver** in the chat, in the user's language, following `references/delivery-format.md`: the status card from `python3 tools/estado.py <id>` (stage, audits done/allowed, last verdict, fidelity, lint, open questions), the prompt in **one** fenced code block with only the text to paste into the Seedance platform (plus its path `prompts/<id>.md` and clip length), the title, the risk table with plan B, editor notes (music, captions), what could not be verified, user orders versus observed, and which changes were **not re-audited**. For later edits show "before → now" and paste the full block again when the new version is final. Optional: `revision.py <id>` builds a review sheet (`evidencia/<id>/revision.html`) to compare the prompt with the video in a browser.
 
 ## The rules
 
@@ -76,6 +76,10 @@ The ones that matter most, given what it cost not to have them:
 
 Defaults are tuned for a Claude Pro plan (one audit, one video at a time). How to choose models, effort and number of audits, and how to save usage: `references/usage-and-plans.md`. Large batches across several sessions (only with generous limits): `references/orchestration-guide.md`.
 
+## Optional status panel
+
+No panel is needed: the chat delivery shows everything. If the user wants a visual dashboard in Claude Desktop (every video's stage, fidelity bar, Copy button, open questions), offer to build one and follow `references/optional-panel.md` (reference implementation in `assets/optional-panel/`). Do not build it without their yes.
+
 ## Working with the user
 
 `references/working-preferences.md`: get it right the first time (every generation costs credits and queue time), do not ask the user to judge measurements, give a clear recommendation with every question, keep going when they already said so, and never soften a detail they asked to keep "exactly".
@@ -84,8 +88,9 @@ Defaults are tuned for a Claude Pro plan (one audit, one video at a time). How t
 
 | Path | Purpose |
 |---|---|
-| `scripts/tools/` | Python tools: evidence, measurement, lint, audit cycle, queue, status data, Gemini, review sheet; `config.py` reads `project.json` |
+| `scripts/tools/` | Python tools: evidence, measurement, lint, audit cycle, queue, status card (`estado.py`), Gemini, review sheet; `config.py` reads `project.json` |
 | `scripts/tests/` | tests (`python3 -m unittest discover -s tests -t .`) |
 | `agents/` | generator (Sonnet), main auditor (Opus), spot auditor (Opus recommended) |
-| `references/` | rules, procedure, checklist, install, model, usage, orchestration and working guides |
+| `references/` | rules, procedure, checklist, delivery format, install, model, usage, orchestration, optional panel and working guides |
+| `assets/optional-panel/` | reference implementation of the optional Claude Desktop status panel |
 | `assets/project-template/` | project CLAUDE.md, `model.example.json`, `project.example.json`, lint lists, mistake library and an example prompt (`prompts/lote2-v9.md`, format only) |

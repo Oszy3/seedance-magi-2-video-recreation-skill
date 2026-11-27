@@ -1,0 +1,1 @@
+{"name": "seedance-panel", "version": "0.10.0", "description": "Panel del proyecto Seedance en tres pestañas: Resumen (avance del lote y lo que espera por ti), Videos (buscador y una tarjeta por video: copiar, pedir un cambio, ver qué cambió, la entrega, el original y cómo salió) y Pendientes (decisiones)", "types": "./types/index.d.ts"}

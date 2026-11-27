@@ -56,7 +56,7 @@ Default budget: **herramientas=60 imagenes=20** (tools, images; for a targeted b
 
 ## Two ways to run
 
-- **From a brief (usual).** When the main agent gives you a brief made by `python3 tools/ciclo.py brief <id> <n>` (mode PUNTUAL or DELTA), follow that brief: write `evidencia/<id>/auditor/informe-<n>.md` in the **main auditor's report format** (`VEREDICTO: APROBADO|RECHAZADO`, the `AFIRMACIONES` table, `SHA256_AUDITADO`, the `USO:` line), so `ciclo.py consolidar` and the panel can read it. The format below does not apply in that case.
+- **From a brief (usual).** When the main agent gives you a brief made by `python3 tools/ciclo.py brief <id> <n>` (mode PUNTUAL or DELTA), follow that brief: write `evidencia/<id>/auditor/informe-<n>.md` in the **main auditor's report format** (`VEREDICTO: APROBADO|RECHAZADO`, the `AFIRMACIONES` table, `SHA256_AUDITADO`, the `USO:` line), so `ciclo.py consolidar` and `tools/estado.py` can read it. The format below does not apply in that case.
 - **Standalone review** (no brief): use the format below.
 
 ## Standalone report format (`evidencia/<id>/auditor/informe-puntual.md`, with `Write`)

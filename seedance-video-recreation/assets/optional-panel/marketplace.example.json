@@ -1,0 +1,12 @@
+{
+  "_comment": "Copy as <project>/.claude-plugin/marketplace.json (without this _comment line) and copy seedance-panel/ to <project>/mods/seedance-panel/.",
+  "name": "seedance-mods",
+  "owner": {"name": "your-name"},
+  "plugins": [
+    {
+      "name": "seedance-panel",
+      "source": "./mods/seedance-panel",
+      "description": "Seedance status panel: audit progress, fidelity, lint, open questions and prompts with a Copy button"
+    }
+  ]
+}

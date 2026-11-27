@@ -113,9 +113,9 @@ Summary of `reglas-vigentes.md` (which prevails). English sentences in quotes ar
 
 ## 9. Delivery
 - **R17** First delivery: title (in the user's language and English), prompt, risk table with plan B, and editing-step notes (no music or text). Corrections without a title.
-- **R60** Deliver the final prompt in the chat inside ONE fenced code block (only the text to paste into Seedance) plus the path `prompts/<id>.md`; status, decisions, risks and unverifiable items go outside the block. Later edits: "before -> now" lines, and the whole block again when the new version is final. With an optional status panel, the user copies it there instead.
+- **R60** Deliver the final prompt in the chat inside ONE fenced code block (only the text to paste into Seedance) plus the path `prompts/<id>.md`; status, decisions, risks and unverifiable items go outside the block. Later edits: "before -> now" lines, and the whole block again when the new version is final. With the optional panel (`references/optional-panel.md`), they can also copy it there.
 - **R61** Voices that do not come from anyone on screen = song/voice-over added in editing: they are not written (no voice-over and no audience reaction); only game/ambient sounds. If an audience "ooh" is clearly audible and tied to an on-screen event, it goes in. A middle finger in the original is kept (user exception to E16; declare the risk and plan B).
-- **R55** For changes: `marcar_edicion` first, edit only what changes, state phrases as before -> now.
+- **R55** For changes: edit only what changes, lint, state phrases as before -> now; when final, paste the full block again (R60) and the status card (`tools/estado.py <id>`).
 
 ## 10. When to consult the full rules
 `grep -n "R59" reglas-vigentes.md` (or `-A3`) for detail on: **R5/R34/R44**, **R50**, **R58**, **R59**, **R51/R38**, **R39**, **R57**, **R53**, **R26/R27/R42**, **E29-E32, E33-E36, E38, E40-E42**.
