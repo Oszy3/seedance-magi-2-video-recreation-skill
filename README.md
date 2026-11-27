@@ -25,7 +25,7 @@ Claude does not write the prompt "by ear". It extracts evidence from the origina
 ## Install
 
 ```bash
-git clone https://github.com/<owner>/seedance-video-recreation-skill.git
+git clone https://github.com/Oszy3/seedance-video-recreation-skill.git
 # for all your projects:
 cp -r seedance-video-recreation-skill/seedance-video-recreation ~/.claude/skills/
 # or only for one project:
