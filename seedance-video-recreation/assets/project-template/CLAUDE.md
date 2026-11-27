@@ -10,6 +10,8 @@ A working session, not an application. The user may speak any language and Claud
 
 **Windows:** `py` instead of `python3` and `$env:PYTHONUTF8="1"`. **R60:** when a prompt is ready, show it in the chat inside ONE fenced code block (only the text to paste into Seedance) and give its path `prompts/<id>.md`; the rest of the delivery goes outside the block. Full delivery format (status card from `py tools/estado.py <id>`, risk table with plan B, editor notes, open questions): `references/delivery-format.md` in the skill. The `revision.py <id>` sheet (`evidencia/<id>/revision.html`) lets the user review it side by side in a browser.
 
+**Content policy (R148, prevails; `USAGE_POLICY.md`):** the lead model is an adult who consented to her likeness being used; no real people without consent, no impersonation; no sexualized content; nobody who is or looks under 18 in any suggestive context. If the platform flags or blocks a generation, tell the user and offer to change the content or leave the video out; never reword it to slip past the filter.
+
 ## Principle (R30-R32)
 The system describes the video it **observes**, not the one its agents believe they see. Separate HECHO (fact) / INTERPRETACION (interpretation) / INFERENCIA (inference) / AMBIGUO (ambiguous) / **USER ORDER** (what the user asks for even if it is not visible in the original: it is declared as such). The direction relative to the camera is decided with measurement and ≥2 indications; the generator and auditor agreeing is not evidence. No prompt is delivered as "approved" unless it passed the audit; the seal (`tools/ciclo.py`) is no longer required to deliver (the prompt is almost always modified after auditing).
 
@@ -51,3 +53,5 @@ Tests: only the affected module (`py -W ignore -m unittest tests.test_ciclo`; th
 **Defaults from the original project that you can change:** wardrobe and hair rules for specific roles (e.g. teacher/librarian) and the preference for United States equivalents of foreign content are the original project's tastes, kept as defaults; tell Claude if you want something different.
 
 **Extra audit.** If the last audit's fidelity is below `audit.offer_extra_below` in `project.json` (default 80 %), apply the fixes and ask the user whether to run ONE more audit; `py tools/estado.py <id>` shows the command.
+
+**Working language.** Talk to the user and write every summary, question, status card, delivery note and risk table in `project.json` → `user_language` (English by default; Spanish or any other if chosen). Prompts are always written in English.

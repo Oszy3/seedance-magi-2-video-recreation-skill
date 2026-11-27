@@ -1,0 +1,48 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - name: Install ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: Set up a project from the skill
+        shell: bash
+        run: |
+          S=seedance-video-recreation
+          P="$RUNNER_TEMP/project"
+          mkdir -p "$P"
+          cp -r $S/scripts/tools $S/scripts/tests "$P"/
+          cp -r $S/assets/project-template/. "$P"/
+          cp $S/references/reglas-vigentes.md $S/references/reglas-compactas.md \
+             $S/references/procedimiento-completo.md $S/references/lista-comprobacion.md "$P"/
+          python -m pip install -r "$P/tools/requirements.txt"
+      - name: Run the tests
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          cd "$RUNNER_TEMP/project"
+          python -W ignore -m unittest discover -s tests -t . -v

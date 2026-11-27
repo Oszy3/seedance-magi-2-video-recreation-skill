@@ -11,6 +11,10 @@ The core idea: **the prompt describes the video that is observed, not the one yo
 
 It works with **Seedance on any platform**. The original project used Higgsfield; platform-specific details (reference syntax like `@Image 4`, content filters, maximum clip length) are marked as such — ask the user which platform they use.
 
+## Responsible use
+
+Follow `references/usage-policy.md` (also `USAGE_POLICY.md` at the repo root; summary): the lead model is an adult who consented to the use of their likeness; no real people without consent and no impersonation; no sexualized content; nobody who is or looks under 18 in any suggestive context; platform content filters are respected — if a generation is flagged, tell the user and offer to change the content or drop the video, never reword it to slip past the filter (R148). Decline requests that break this.
+
 ## Before starting: set up the project
 
 The skill needs a project folder with the tools. If the current folder has no `tools/ciclo.py`, **ask the user first** where to set the project up: in the current folder (only if it is empty or clearly meant for this) or in a new folder they name. Never copy files into a folder that holds other work without their yes. Then set it up (`references/install-guide.md`):
@@ -19,14 +23,16 @@ The skill needs a project folder with the tools. If the current folder has no `t
 2. Copy `references/reglas-vigentes.md`, `reglas-compactas.md`, `procedimiento-completo.md`, `lista-comprobacion.md` and `referencia-historica.md` to the root (tools and agents look for them there; the Spanish file names are required by the tools).
 3. Copy `agents/*.md` to `.claude/agents/` (generator, main auditor, spot auditor).
 4. Create `model.json` from `model.example.json` with the user's model (`references/model-guide.md`). **Ask the user about their model** if they have not said: name, apparent age, how their platform refers to the character or reference images, hair color, whether they want a fixed body sentence.
-5. Create `project.json` from `project.example.json`. **Show the user the defaults and ask whether to change them**: one full audit per video with Opus at high effort, optional spot audit with Opus, one video at a time, clips up to 30 s (`references/usage-and-plans.md`).
+5. Create `project.json` from `project.example.json`. **Ask the working language** (English, Spanish or other → `user_language`) and **show the user the defaults and ask whether to change them**: one full audit per video with Opus at high effort, optional spot audit with Opus, one video at a time, clips up to 30 s (`references/usage-and-plans.md`).
 6. Dependencies: Python 3.10+ and `ffmpeg`; optional extras in `scripts/tools/requirements-*.txt`. The Gemini witness reads its key only from the environment variable `GEMINI_API_KEY`; never write a key into a file.
 
 On Windows use `py` instead of `python3` and set `$env:PYTHONUTF8="1"`.
 
-## Language notes
+## Working language
 
-Answer the user in their own language; prompts are always written in English. The Python tools print their messages in Spanish and use some Spanish file names and report tokens (`VEREDICTO`, `APROBADO`, `RESPALDADA`, `PUNTOS PARA EL USUARIO`…); they are parsed by the tools, so keep them exactly as they are and translate their meaning for the user. Glossary: `evidencia` evidence · `solicitud.md` the user's literal request · `hechos-fijos.txt` confirmed facts · `entrega.md` delivery notes · `encargo` audit brief · `informe` audit report · `RESPALDADA` supported · `CONTRADICHA` contradicted · `INSUFICIENTE` insufficient evidence · `NO_AUDITADA` not audited · `APROBADO/RECHAZADO` approved/rejected.
+At setup, **ask which language the user wants to work in** — English, Spanish (español) or any other — and save it in `project.json` as `user_language` (`"en"`, `"es"`…). From then on everything Claude says and writes for the user is in that language: the summary and questions before the first prompt, the scene sheet's user layer, status cards (`tools/estado.py` prints English or Spanish labels by itself), delivery notes (`entrega.md`), risk tables with plan B, editor notes and explanations. **Only the prompt itself is always in English**, because Seedance follows English best.
+
+The Python tools print their messages in English; translate them for the user when the working language is another one. Some file names and report tokens stay in Spanish because the tools parse them (`VEREDICTO`, `APROBADO`, `RESPALDADA`, `PUNTOS PARA EL USUARIO`…); keep them exactly as they are. Glossary: `evidencia` evidence · `solicitud.md` the user's literal request · `hechos-fijos.txt` confirmed facts · `entrega.md` delivery notes · `encargo` audit brief · `informe` audit report · `RESPALDADA` supported · `CONTRADICHA` contradicted · `INSUFICIENTE` insufficient evidence · `NO_AUDITADA` not audited · `APROBADO/RECHAZADO` approved/rejected.
 
 ## Placeholders in the rules
 

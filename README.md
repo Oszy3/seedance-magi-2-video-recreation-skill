@@ -1,5 +1,7 @@
 # Seedance video recreation — a Claude skill
 
+[![tests](https://github.com/Oszy3/seedance-video-recreation-skill/actions/workflows/tests.yml/badge.svg)](https://github.com/Oszy3/seedance-video-recreation-skill/actions/workflows/tests.yml)
+
 A [Claude Code](https://claude.com/claude-code) skill that recreates short viral videos (TikTok, Reels, Shorts) with **Seedance**, starring **your own model or character** (defined by reference images), while keeping everything else exactly as in the original: camera, cuts, slow motion, who says each line, gestures and timing.
 
 It works with Seedance on **any platform** (Higgsfield, Dreamina, CapCut, BytePlus, or any service that offers Seedance). It was built and refined over 20+ real batches and hundreds of videos.
@@ -18,7 +20,7 @@ Claude does not write the prompt "by ear". It extracts evidence from the origina
 
 - **Claude Code** (CLI or desktop app). The skill runs Python tools and launches subagents. On claude.ai it works only as a rules guide.
 - **A Claude plan.** Defaults are tuned for **Claude Pro**: one full audit per video with Opus at high effort, one video at a time. Everything is configurable (`project.json`); see [`usage-and-plans.md`](seedance-video-recreation/references/usage-and-plans.md).
-- **Python 3.10+** and **ffmpeg** on your PATH. Optional extras (MediaPipe, Whisper, Demucs, YAMNet, YOLO) improve measurements; see `scripts/tools/requirements-vision.txt`.
+- **Python 3.10+** and **ffmpeg** on your PATH, plus `python3 -m pip install -r tools/requirements.txt` (Pillow, numpy) once the project is set up. Optional extras (MediaPipe, Whisper, Demucs, YAMNet, YOLO) improve measurements; see `scripts/tools/requirements-vision.txt`.
 - **Access to Seedance** on the platform of your choice, with your model loaded as a character or as reference images. The skill writes prompts; you generate the videos on your platform.
 - **Optional:** a Gemini API key in the environment variable `GEMINI_API_KEY` for the Gemini witness. Never put a key in a file.
 
@@ -78,6 +80,7 @@ If you use the Claude Desktop app and want a visual dashboard (every video's sta
 | `audit.max_parallel` | `1` | videos audited at the same time |
 | `audit.offer_extra_below` | `80` | if the first audit's fidelity is below this %, Claude offers you one more audit (it never runs it without your yes) |
 | `video.max_clip_seconds` | `30` | longest clip your platform accepts; longer originals are trimmed, never split |
+| `user_language` | `en` | the language Claude works with you in: `en` (English), `es` (español) or any other; prompts are always English |
 
 ## Repository layout
 
@@ -93,7 +96,11 @@ If you use the Claude Desktop app and want a visual dashboard (every video's sta
 
 ## Language
 
-All documentation and rules are in English. The Python tools print their messages in Spanish and use a few Spanish file names and report keywords (`VEREDICTO`, `APROBADO`, `RESPALDADA`…), because the tools parse them; Claude translates them for you. The mistake library is mostly in Spanish, quoting the English phrases that caused each mistake. Translating the tools' output is welcome as a contribution.
+Documentation, rules and the tools' messages are in English. **You choose the working language** when you set up the project (`user_language`: English, Spanish — *puedes trabajar todo en español* — or any other): summaries, questions, status cards, delivery notes and risk tables come in that language. Only the prompt itself is always in English, because Seedance follows English best. A few file names and report keywords stay in Spanish (`evidencia/`, `solicitud.md`, `VEREDICTO`, `APROBADO`, `RESPALDADA`…) because the tools and agents parse them; the skill's glossary explains them. The mistake library is mostly in Spanish, quoting the English phrases that caused each mistake.
+
+## Responsible use
+
+Read the [usage policy](USAGE_POLICY.md) before using the skill: adult, consenting models only; no real people without consent; no sexualized content and no minors in any suggestive context; platform content filters are respected, never bypassed.
 
 ## Notes
 

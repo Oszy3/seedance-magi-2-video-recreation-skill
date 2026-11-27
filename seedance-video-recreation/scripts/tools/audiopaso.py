@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""AUDIO mejorado del paquete de evidencia: transcripción con Whisper «medium», voz separada de la música (Demucs) y etiquetas de sonido.
+"""IMPROVED AUDIO of the evidence package: Whisper "medium" transcript, voice separated from the music (Demucs) and sound labels.
 
-Uso (con el Python del entorno de audio):
+Usage (with the audio environment's Python):
     ~/.cache/seedance-tools/venv-audio/Scripts/python.exe tools/audiopaso.py <id> [--sin-demucs] [--modelo medium]
-Escribe evidencia/<id>/medidas/audio-mejorado.md con:
-  1. Transcripción de la pista ORIGINAL (Whisper medium, CPU int8, con tiempos por palabra).
-  2. Transcripción de la VOZ SEPARADA (Demucs htdemucs, solo voz): útil con música o ruido debajo.
-  3. Etiquetas de sonido por tramo (YAMNet, vía tools/sonidos.py y el entorno de MediaPipe): voz, risa, grito, aplauso, música…
-Instalación: ver tools/requirements-vision.txt. LÍMITES: Whisper puede alucinar frases cortas (comparar las dos transcripciones y
-contrastar con lo que oye el usuario, que manda); YAMNet clasifica por ventanas de ~1 s y no distingue personas; Demucs aísla la voz
-pero no quién habla. Es una pista objetiva más; no sustituye al oído del usuario.
+Writes evidencia/<id>/medidas/audio-mejorado.md with:
+  1. Transcript of the ORIGINAL track (Whisper medium, CPU int8, with per-word times).
+  2. Transcript of the SEPARATED VOICE (Demucs htdemucs, vocals only): useful with music or noise underneath.
+  3. Sound labels per segment (YAMNet, via tools/sonidos.py and the MediaPipe environment): voice, laughter, shout, applause, music...
+Installation: see tools/requirements-vision.txt. LIMITS: Whisper can hallucinate short phrases (compare the two transcripts and
+check against what the user hears, which wins); YAMNet classifies ~1 s windows and cannot tell people apart; Demucs isolates the
+voice but not who is speaking. It is one more objective track; it does not replace the user's ear.
 """
 import argparse, json, os, subprocess, sys, tempfile
 
@@ -24,7 +24,7 @@ def ev(pid, *a):
 def transcribir(modelo, wav):
     from faster_whisper import WhisperModel
     import numpy as np, soundfile as sf
-    data, sr = sf.read(wav, dtype="float32")  # se lee con soundfile (evita el conflicto de versiones de PyAV)
+    data, sr = sf.read(wav, dtype="float32")  # read with soundfile (avoids the PyAV version conflict)
     if data.ndim > 1:
         data = data.mean(1)
     if sr != 16000:
@@ -37,7 +37,7 @@ def transcribir(modelo, wav):
     for s in segs:
         out.append("[%.2f-%.2f] %s" % (s.start, s.end, s.text.strip()))
         out.append("   " + " ".join("%s(%.2f)" % (w.word.strip(), w.start) for w in s.words))
-    return out or ["(sin voz detectada)"]
+    return out or ["(no voice detected)"]
 
 
 def separar_voz(wav, tmp):
@@ -56,21 +56,21 @@ def main():
     a = ap.parse_args()
     wav = ev(a.id, "audio.wav")
     if not os.path.exists(wav):
-        sys.exit("No existe %s (corre extract_evidence.py primero)" % wav)
-    L = ["# Audio mejorado: %s" % a.id, "",
-         "Whisper %s (CPU int8) + Demucs + YAMNet. Pista objetiva adicional; lo que oye el usuario manda." % a.modelo, "",
-         "## 1. Transcripción de la pista original"] + transcribir(a.modelo, wav)
+        sys.exit("%s does not exist (run extract_evidence.py first)" % wav)
+    L = ["# Improved audio: %s" % a.id, "",
+         "Whisper %s (CPU int8) + Demucs + YAMNet. Additional objective track; what the user hears wins." % a.modelo, "",
+         "## 1. Transcript of the original track"] + transcribir(a.modelo, wav)
     tmp = tempfile.mkdtemp(prefix="audiopaso_")
     if not a.sin_demucs:
         voz, err = separar_voz(wav, tmp)
-        L += ["", "## 2. Transcripción de la voz separada (Demucs)"]
-        L += transcribir(a.modelo, voz) if voz else ["(Demucs no pudo separar: %s)" % err.strip()]
-    L += ["", "## 3. Etiquetas de sonido (YAMNet, ventanas de ~1 s)"]
+        L += ["", "## 2. Transcript of the separated voice (Demucs)"]
+        L += transcribir(a.modelo, voz) if voz else ["(Demucs could not separate: %s)" % err.strip()]
+    L += ["", "## 3. Sound labels (YAMNet, ~1 s windows)"]
     if os.path.exists(PY_MP):
         r = subprocess.run([PY_MP, os.path.join(ROOT, "tools", "sonidos.py"), wav], capture_output=True, text=True)
-        L += [l for l in r.stdout.splitlines() if l.strip()] or ["(sin salida: %s)" % r.stderr[-300:]]
+        L += [l for l in r.stdout.splitlines() if l.strip()] or ["(no output: %s)" % r.stderr[-300:]]
     else:
-        L += ["(falta el entorno de MediaPipe: %s)" % PY_MP]
+        L += ["(the MediaPipe environment is missing: %s)" % PY_MP]
     os.makedirs(ev(a.id, "medidas"), exist_ok=True)
     open(ev(a.id, "medidas", "audio-mejorado.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
     print("OK -> evidencia/%s/medidas/audio-mejorado.md" % a.id)

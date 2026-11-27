@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Decisiones pendientes del usuario por video (las muestra el panel Seedance en «Pendientes para ti»).
+"""Pending user decisions per video (the optional panel shows them under "Pendientes para ti").
 
-Archivo: pendientes.json (lista de {id, video, pregunta, opciones:[{k,texto}], recomendada, estado, respuesta, aplicado}).
-  estado: abierto | resuelto.  aplicado: true cuando el agente principal ya cambió el prompt según la respuesta.
-Uso:
-  py tools/pendientes.py listar [--sin-aplicar]       abiertos (o resueltos sin aplicar con --sin-aplicar)
-  py tools/pendientes.py agregar <video> "<pregunta>" --opciones "A=texto|B=texto" | "texto 1;texto 2" (letras automáticas) [--recomendada A]
-  py tools/pendientes.py resolver <id> <letra|texto libre>   (el panel lo llama al pulsar un botón)
-  py tools/pendientes.py aplicado <id> ["respuesta"]  marca que ya se aplicó al prompt y lo da por RESUELTO (sale de la lista del panel);
-                                                       si estaba abierto, guarda la respuesta dada (p. ej. por el cuadro de preguntas del chat)
+File: pendientes.json (list of {id, video, pregunta, opciones:[{k,texto}], recomendada, estado, respuesta, aplicado}).
+  estado: abierto (open) | resuelto (resolved).  aplicado: true once the main agent has changed the prompt according to the answer.
+Usage:
+  py tools/pendientes.py listar [--sin-aplicar]       open ones (or resolved-but-not-applied ones with --sin-aplicar)
+  py tools/pendientes.py agregar <video> "<question>" --opciones "A=text|B=text" | "text 1;text 2" (automatic letters) [--recomendada A]
+  py tools/pendientes.py resolver <id> <letter|free text>   (the panel calls it when a button is pressed)
+  py tools/pendientes.py aplicado <id> ["answer"]  marks it as already applied to the prompt and RESOLVES it (it leaves the panel list);
+                                                    if it was open, stores the given answer (e.g. from the chat's question box)
 """
 import argparse, json, os, re, sys
 
@@ -40,11 +40,11 @@ def main():
     if x.cmd == "listar":
         for e in lista:
             if (x.sin_aplicar and e["estado"] == "resuelto" and not e.get("aplicado")) or (not x.sin_aplicar and e["estado"] == "abierto"):
-                print(f"{e['id']} · {e['video']} · {e['pregunta']} → {e.get('respuesta') or '(abierto)'}")
+                print(f"{e['id']} · {e['video']} · {e['pregunta']} → {e.get('respuesta') or '(open)'}")
         return
     if x.cmd == "agregar":
         ops = [{"k": o.split("=", 1)[0].strip(), "texto": o.split("=", 1)[1].strip()} for o in x.opciones.split("|") if "=" in o]
-        if not ops and x.opciones.strip():  # formato simple «texto 1;texto 2» (o separado por |): letras A, B, C…
+        if not ops and x.opciones.strip():  # simple format "text 1;text 2" (or separated by |): letters A, B, C...
             partes = [t.strip() for t in re.split(r"[;|]", x.opciones) if t.strip()]
             ops = [{"k": chr(65 + i), "texto": t} for i, t in enumerate(partes)]
             rec = next((o["k"] for o in ops if o["texto"].lower().startswith(x.recomendada.strip().lower()[:12])), "") if x.recomendada.strip() else ""
@@ -53,18 +53,18 @@ def main():
         n = 1 + max([int(e["id"][1:]) for e in lista if e["id"][1:].isdigit()] or [0])
         lista.append({"id": f"p{n}", "video": x.video, "pregunta": x.pregunta, "opciones": ops, "recomendada": x.recomendada,
                       "estado": "abierto", "respuesta": "", "aplicado": False})
-        guardar(lista); print(f"p{n} agregado"); return
+        guardar(lista); print(f"p{n} added"); return
     e = next((e for e in lista if e["id"] == x.id), None)
     if not e:
-        sys.exit(f"no existe {x.id}")
+        sys.exit(f"{x.id} does not exist")
     if x.cmd == "resolver":
         txt = next((o["texto"] for o in e["opciones"] if o["k"].lower() == x.respuesta.lower()), x.respuesta)
         e.update(estado="resuelto", respuesta=f"{x.respuesta}: {txt}" if txt != x.respuesta else txt, aplicado=False)
     else:
         e["aplicado"] = True
-        if e["estado"] == "abierto":  # aplicado = decidido: sale de «Pendientes para ti»
+        if e["estado"] == "abierto":  # applied = decided: it leaves the panel's pending list
             e["estado"] = "resuelto"
-            e["respuesta"] = x.respuesta or e.get("respuesta") or "(decidido y aplicado)"
+            e["respuesta"] = x.respuesta or e.get("respuesta") or "(decided and applied)"
     guardar(lista); print("ok")
 
 

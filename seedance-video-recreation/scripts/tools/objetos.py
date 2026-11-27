@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""SEGUIMIENTO de objetos en el video (YOLO11 + tracker): balón, teléfono, cuchillo, botella… por fotograma, con su trayectoria.
+"""TRACKING of objects in the video (YOLO11 + tracker): ball, phone, knife, bottle... per frame, with their trajectory.
 
-Uso (con el Python del entorno de YOLO):
+Usage (with the YOLO environment's Python):
     ~/.cache/seedance-tools/venv-yolo/Scripts/python.exe tools/objetos.py <id> [--clases "sports ball,cell phone"] [--t0 0 --t1 7] [--fps 12] [--conf 0.2]
-Escribe evidencia/<id>/medidas/objetos.md y objetos.json: por cada objeto seguido (id de pista), su posición en el encuadre
-(x, y en % del ancho y del alto), su tamaño relativo y los instantes en que se ve; resume dónde empieza, dónde acaba y si sale del encuadre.
-Sin --clases se listan todas las clases COCO detectadas (persona incluida). Clases útiles: «sports ball», «cell phone», «bottle», «cup»,
-«handbag», «backpack», «knife», «chair», «tennis racket», «baseball bat», «skateboard».
-LÍMITES: YOLO11-nano es rápido pero falla con objetos muy pequeños (<2 % del alto), borrosos o parcialmente tapados; «sports ball»
-detecta cualquier balón (no distingue fútbol de fútbol americano); objetos que no están en COCO (esposas, cepillo) no se detectan:
-esos se miden a mano. La posición es la del encuadre, con la cámara en movimiento incluida. Es una pista objetiva, no una verdad.
+Writes evidencia/<id>/medidas/objetos.md and objetos.json: for each tracked object (track id), its position in the frame
+(x, y in % of the width and height), its relative size and the instants where it is seen; summarizes where it starts, where it
+ends and whether it leaves the frame. Without --clases all detected COCO classes are listed (people included). Useful classes:
+"sports ball", "cell phone", "bottle", "cup", "handbag", "backpack", "knife", "chair", "tennis racket", "baseball bat", "skateboard".
+LIMITS: YOLO11-nano is fast but fails on very small objects (<2 % of the height), blurry or partly hidden ones; "sports ball"
+detects any ball (it does not tell soccer from American football); objects not in COCO (handcuffs, brush) are not detected:
+measure those by hand. The position is the position in the frame, camera movement included. It is an objective clue, not a truth.
 """
 import argparse, json, os, subprocess, sys, tempfile
 
@@ -47,7 +47,7 @@ def main():
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a.t0), "-to", str(t1), "-i", src, "-vf", "fps=%g" % a.fps,
                         os.path.join(tmp, "f_%04d.jpg")], check=True)
     else:
-        sys.exit("No existe el video %s; los fotogramas de evidencia (4 fps) son demasiado escasos para seguir objetos." % src)
+        sys.exit("Video %s does not exist; the evidence frames (4 fps) are too sparse to track objects." % src)
     frames = sorted(f for f in os.listdir(tmp) if f.endswith(".jpg"))
     os.makedirs(os.path.dirname(MODELO), exist_ok=True)
     model = YOLO(MODELO if os.path.exists(MODELO) else "yolo11n.pt")
@@ -57,7 +57,7 @@ def main():
     quiere = {c.strip() for c in a.clases.split(",") if c.strip()}
     ids = [i for i, n in nombres.items() if not quiere or n in quiere]
     if quiere and not ids:
-        sys.exit("Ninguna clase coincide. Clases COCO: " + ", ".join(sorted(nombres.values())))
+        sys.exit("No class matches. COCO classes: " + ", ".join(sorted(nombres.values())))
     pistas = {}
     for k, fn in enumerate(frames):
         t = a.t0 + k / a.fps
@@ -73,22 +73,22 @@ def main():
     os.makedirs(ev(a.id, "medidas"), exist_ok=True)
     json.dump({"id": a.id, "fuente": src, "fps": a.fps, "pistas": pistas}, open(ev(a.id, "medidas", "objetos.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
-    L = ["# Objetos seguidos: %s (%.2f-%.2f s, %g fps, conf ≥ %.2f)" % (a.id, a.t0, t1, a.fps, a.conf), "",
-         "YOLO11-nano + ByteTrack. Posición en % del encuadre (x: 0 izquierda → 100 derecha; y: 0 arriba → 100 abajo). Con la cámara en movimiento, la posición incluye ese movimiento.",
-         "Límites: objetos pequeños, borrosos o tapados se pierden; «sports ball» no distingue el tipo de balón; lo que no está en COCO (esposas, cepillo) no se detecta.", ""]
+    L = ["# Tracked objects: %s (%.2f-%.2f s, %g fps, conf >= %.2f)" % (a.id, a.t0, t1, a.fps, a.conf), "",
+         "YOLO11-nano + ByteTrack. Position in % of the frame (x: 0 left -> 100 right; y: 0 top -> 100 bottom). With a moving camera, the position includes that movement.",
+         "Limits: small, blurry or hidden objects are lost; \"sports ball\" does not tell the type of ball; anything not in COCO (handcuffs, brush) is not detected.", ""]
     if not pistas:
-        L.append("(no se detectó ningún objeto de las clases pedidas: %s)" % (a.clases or "todas"))
+        L.append("(no object of the requested classes was detected: %s)" % (a.clases or "all"))
     for tid, p in sorted(pistas.items(), key=lambda kv: kv[1]["muestras"][0]["t"]):
         m = p["muestras"]
         borde = [x for x in m if x["x"] < 3 or x["x"] > 97 or x["y"] < 3 or x["y"] > 97]
-        L.append("## Pista %d: %s — %d detecciones, %.2f-%.2f s" % (tid, p["clase"], len(m), m[0]["t"], m[-1]["t"]))
-        L.append("- Empieza en x%.0f%% y%.0f%% (ancho %.1f%%) y acaba en x%.0f%% y%.0f%%%s." % (
-            m[0]["x"], m[0]["y"], m[0]["ancho"], m[-1]["x"], m[-1]["y"], "; toca el borde del encuadre" if borde else ""))
+        L.append("## Track %d: %s - %d detections, %.2f-%.2f s" % (tid, p["clase"], len(m), m[0]["t"], m[-1]["t"]))
+        L.append("- Starts at x%.0f%% y%.0f%% (width %.1f%%) and ends at x%.0f%% y%.0f%%%s." % (
+            m[0]["x"], m[0]["y"], m[0]["ancho"], m[-1]["x"], m[-1]["y"], "; touches the edge of the frame" if borde else ""))
         paso = max(1, len(m) // 14)
-        L.append("- Trayectoria: " + " → ".join("%.2fs(x%.0f,y%.0f)" % (x["t"], x["x"], x["y"]) for x in m[::paso]))
+        L.append("- Trajectory: " + " -> ".join("%.2fs(x%.0f,y%.0f)" % (x["t"], x["x"], x["y"]) for x in m[::paso]))
         L.append("")
     open(ev(a.id, "medidas", "objetos.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
-    print("OK -> evidencia/%s/medidas/objetos.md (%d pistas)" % (a.id, len(pistas)))
+    print("OK -> evidencia/%s/medidas/objetos.md (%d tracks)" % (a.id, len(pistas)))
 
 
 if __name__ == "__main__":

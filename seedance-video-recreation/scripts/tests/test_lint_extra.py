@@ -68,7 +68,7 @@ class Notas(unittest.TestCase):
               + block + "\n```\n\n## Notas\n")
         msgs = [m for c, l, m in LX.notas_ev(md, block, [], d)]
         self.assertTrue(any("Versión 1" in m for m in msgs))
-        self.assertTrue(any("ya no está en el bloque" in m for m in msgs))
+        self.assertTrue(any("is no longer in the prompt block" in m for m in msgs))
 
 
 class Pronombres(unittest.TestCase):
@@ -136,11 +136,11 @@ class Riesgo(unittest.TestCase):
 
     def test_camera_sin_posicion_fisica(self):
         b = "Camera: steady, with no zoom.\n\nAudio: room tone."
-        self.assertTrue(any("Camera sin posición física" in m for c, l, m in LX.riesgo(b)))
+        self.assertTrue(any("Camera without a physical position" in m for c, l, m in LX.riesgo(b)))
 
     def test_camera_con_posicion_fisica(self):
         b = "Camera: handheld at waist height, pressed against the near-left corner of the table.\n\nAudio: room tone."
-        self.assertFalse(any("Camera sin posición" in m for c, l, m in LX.riesgo(b)))
+        self.assertFalse(any("Camera without a physical" in m for c, l, m in LX.riesgo(b)))
 
     def test_texto_limpio(self):
         b = "Timeline:\n0.0-1.0s: her hand brushes the bottle by accident.\n"
@@ -154,7 +154,7 @@ class Efectos(unittest.TestCase):
         b = ("Audio: a tap at about 0.6s, a thump at about 2.0s, two pats at about 4.0s and at about 5.0s. no whooshes.\n\n"
              "Style: natural.")
         msgs = [m for c, l, m in LX.efectos(b) if c == "W15"]
-        self.assertTrue(any("sonidos puntuales" in m for m in msgs))
+        self.assertTrue(any("timed one-off sounds" in m for m in msgs))
         self.assertTrue(any("whoosh" in m for m in msgs))
 
     def test_limpio(self):
@@ -175,7 +175,7 @@ class EfectosConCortes(unittest.TestCase):
     def test_con_cortes_y_toma_continua_avisa(self):
         b = self.AUD + "Style: one continuous, unedited real-time phone take at natural speed."
         msgs = [m for c, l, m in LX.efectos(b, self._ev("Cortes de plano detectados (s): 2.5, 5.0"))]
-        self.assertTrue(any("TIENE cortes" in m for m in msgs))
+        self.assertTrue(any("HAS cuts" in m for m in msgs))
 
     def test_con_cortes_y_variante_correcta(self):
         b = self.AUD + "Style: Unedited real-time phone footage at natural speed, with the cuts exactly where the timeline places them."

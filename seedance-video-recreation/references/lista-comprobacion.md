@@ -14,7 +14,7 @@ Complete it **before** launching `ciclo.py brief`. It comes from real failures i
 - [ ] **Background and setting:** every element checked in a crop (black brick ≠ glass block; door ≠ window). Count the signs.
 - [ ] **Timing:** every time with a difference of ≥0.5 s is re-measured at ≤0.125 s. One window = one physical action (E14); more than two physical actions together → "first… then…" or shorter windows.
 - [ ] **Voices and sounds** (`audiopaso.py`): who speaks, from where (off-screen), tone; laughter, shouts and applause with their volume ("quiet", "never loud"). What the user hears prevails (R37).
-- [ ] **Clothing:** color if it is beige/cream/nude (E38, ask), length, looseness, footwear; hair: only how it is worn, without "long"/"short", without a short cut or color (R85/R62; the lint warns with W12); R9 literal unless the user gives permission per video.
+- [ ] **Clothing:** described neutrally as garments, never sexualized or by what it shows of the body (R148); length, looseness, footwear; hair: only how it is worn, without "long"/"short", without a short cut or color (R85/R62; the lint warns with W12); R9 literal unless the user gives permission per video.
 
 ## B. Acrobatics or sport
 - [ ] **Fixed geometry:** position of hoop, backboard, posts or column in % of the width, and that the body always stays to one side without overlapping them (E44).

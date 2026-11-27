@@ -1,13 +1,13 @@
-"""Guardia de versiones: hechos fijos, repeticiones y diff contra la versión anterior.
+"""Version guard: fixed facts, repetitions and a diff against the previous version.
 
-Lo llama `ciclo.py snapshot` (no hace falta ejecutarlo a mano). Uso suelto:
-    py -X utf8 tools/hechos.py <id>            # revisa el bloque actual
-    py -X utf8 tools/hechos.py <id> --diff     # además imprime el diff contra la última versión guardada
+`ciclo.py snapshot` calls it (no need to run it by hand). Standalone use:
+    py -X utf8 tools/hechos.py <id>            # checks the current block
+    py -X utf8 tools/hechos.py <id> --diff     # also prints the diff against the last saved version
 
-HECHOS FIJOS: `evidencia/<id>/hechos-fijos.txt`, una frase LITERAL (en inglés, tal como está en el prompt)
-por línea; las líneas que empiezan por `#` son comentarios. Una frase puede tener alternativas con ` || `.
-Lo que está ahí lo confirmó el original o un video generado que salió bien. Si falta una en el bloque, es un
-ERROR de lint: no se puede cambiar sin declararlo (se edita hechos-fijos.txt con el motivo).
+FIXED FACTS: `evidencia/<id>/hechos-fijos.txt`, one LITERAL phrase (in English, exactly as in the prompt)
+per line; lines starting with `#` are comments. A phrase may have alternatives separated by ` || `.
+What is there was confirmed by the original or by a generated video that came out right. If one is missing from the
+block it is a lint ERROR: it cannot be changed without declaring it (edit hechos-fijos.txt with the reason).
 """
 import difflib
 import os
@@ -16,7 +16,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# dos o más palabras repetidas seguidas: «at about 1.95s at about 1.95s», «the woman the woman»
+# two or more words repeated back to back: «at about 1.95s at about 1.95s», «the woman the woman»
 REPETIDO = re.compile(r"\b((?:\S+\s+){1,6}?\S+)\s+\1\b", re.I)
 
 
@@ -29,21 +29,21 @@ def _leer(p):
 
 
 def repeticiones(block):
-    """[(código, nivel, mensaje)] por cada fragmento repetido de forma literal e inmediata."""
+    """[(code, level, message)] for each fragment repeated literally and immediately."""
     out = []
     for i, line in enumerate(block.splitlines(), 1):
         for m in REPETIDO.finditer(line):
             frag = m.group(1)
             if len(frag.split()) < 2 or re.fullmatch(r"[\d\W]+", frag):
                 continue
-            # ERROR si lleva un tiempo/cifra (duplicado de edición típico); AVISO si no (puede ser un diálogo: «come on, come on»)
+            # ERROR if it carries a time/number (typical editing duplicate); AVISO otherwise (it may be dialogue: «come on, come on»)
             nivel = "ERROR" if re.search(r"\d", frag) else "AVISO"
-            out.append(("H2", nivel, f"Texto repetido seguido en la línea {i}: «{frag} {frag}» (borra una de las dos copias si no es un diálogo)"))
+            out.append(("H2", nivel, f"Text repeated back to back on line {i}: «{frag} {frag}» (delete one of the two copies unless it is dialogue)"))
     return out
 
 
 def hechos_fijos(pid, block):
-    """Frases de hechos-fijos.txt que ya no están en el bloque."""
+    """Phrases from hechos-fijos.txt that are no longer in the block."""
     out = []
     for raw in _leer(_ev(pid, "hechos-fijos.txt")).splitlines():
         linea = raw.strip()
@@ -51,8 +51,8 @@ def hechos_fijos(pid, block):
             continue
         opciones = [o.strip() for o in linea.split("||") if o.strip()]
         if not any(o in block for o in opciones):
-            out.append(("H1", "ERROR", f"HECHO FIJO ausente: «{opciones[0][:110]}» (lo confirmó el original o un video que salió bien; "
-                                       "si el cambio es deliberado, declara el motivo y edita hechos-fijos.txt)"))
+            out.append(("H1", "ERROR", f"FIXED FACT missing (HECHO FIJO): «{opciones[0][:110]}» (confirmed by the original or by a video that came out right; "
+                                       "if the change is deliberate, state the reason and edit hechos-fijos.txt)"))
     return out
 
 
@@ -62,7 +62,7 @@ def _cláusulas(texto):
 
 
 def diff(old, new, tope=40):
-    """Líneas legibles con lo que se quitó (-) y lo que se añadió (+), cláusula a cláusula."""
+    """Readable lines with what was removed (-) and added (+), clause by clause."""
     a, b = _cláusulas(old), _cláusulas(new)
     out = []
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
@@ -73,12 +73,12 @@ def diff(old, new, tope=40):
         for x in b[j1:j2]:
             out.append("  + " + x[:230])
     if len(out) > tope:
-        out = out[:tope] + [f"  … y {len(out) - tope} cambio(s) más"]
+        out = out[:tope] + [f"  … and {len(out) - tope} more change(s)"]
     return out
 
 
 def revisar(pid, block):
-    """Para el lint de ciclo.py: devuelve la lista (código, nivel, mensaje)."""
+    """For the ciclo.py lint: returns the list (code, level, message)."""
     return hechos_fijos(pid, block) + repeticiones(block)
 
 
@@ -94,12 +94,12 @@ def main():
     res = revisar(pid, block)
     for c, l, m in res:
         print(f"{c} · {l} · {m}")
-    print(f"HECHOS: {len([r for r in res if r[1] == 'ERROR'])} error(es)")
+    print(f"HECHOS: {len([r for r in res if r[1] == 'ERROR'])} error(s)")
     if "--diff" in sys.argv:
         vs = sorted(int(re.match(r"v(\d+)\.md", f)[1]) for f in os.listdir(_ev(pid, "versiones")) if re.match(r"v\d+\.md", f))
         if vs:
-            print(f"CAMBIOS contra v{vs[-1]}:")
-            print("\n".join(diff(_leer(_ev(pid, "versiones", f"v{vs[-1]}.md")), block)) or "  (sin cambios)")
+            print(f"CAMBIOS contra v{vs[-1]} (changes against v{vs[-1]}):")
+            print("\n".join(diff(_leer(_ev(pid, "versiones", f"v{vs[-1]}.md")), block)) or "  (no changes)")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
-"""Comprobación rápida tras editar un prompt (la llama el mod seedance-guardia).
+"""Quick check after editing a prompt (called by the seedance-guardia mod).
 
-Uso:  py -X utf8 tools/guardia_check.py <id> [<id> ...]
-Para cada prompt: lint (errores y avisos) y frases con negación dentro del bloque que pueden ser
-reacciones a un resultado anterior (R54). Imprime un resumen corto; código 1 si algún lint tiene errores.
+Usage:  py -X utf8 tools/guardia_check.py <id> [<id> ...]
+For each prompt: lint (errors and warnings) and negated phrases inside the block that may be
+reactions to an earlier result (R54). Prints a short summary; exit code 1 if any lint has errors.
 """
 import json
 import os
@@ -14,7 +14,7 @@ import lint_prompt as LP  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEG = re.compile(r"\b(not|never|no|without|nothing|nobody)\b", re.I)
-# negaciones que son plantilla del proyecto, no reacciones a un resultado anterior
+# negations that are project template text, not reactions to an earlier result
 OK = re.compile(r"no cuts|No music|No dialogue|no rings|no logos?|no letters|no readable|nothing exaggerated|not muscular|"
                 r"no filter|No one speaks|no zoom|not frozen|never opening wide|never into empty space|never seen|"
                 r"no stabilization|no cinematic", re.I)
@@ -28,7 +28,7 @@ def r54(block):
         rest = OK.sub("", line)
         for m in NEG.finditer(rest):
             frag = rest[max(0, m.start() - 40): m.end() + 40].replace("\n", " ")
-            out.append(f"  línea {i}: …{frag.strip()}…")
+            out.append(f"  line {i}: …{frag.strip()}…")
     return out
 
 
@@ -50,7 +50,7 @@ def main():
         try:
             res = LP.lint(pid, root=ROOT)
         except Exception as ex:  # noqa: BLE001
-            print(f"[{pid}] lint no se pudo ejecutar: {ex}")
+            print(f"[{pid}] lint could not run: {ex}")
             continue
         errs = [r for r in res if r[1] == "ERROR"]
         warns = [r for r in res if r[1] != "ERROR"]
@@ -62,16 +62,16 @@ def main():
         news = [(c, m) for (c, lvl, m), k in zip(warns, wkeys) if k not in seen.get("w", [])]
         neg_changed = len(neg) != seen.get("neg", -1)
         CACHE[pid] = {"w": wkeys, "neg": len(neg)}
-        if not (errs or news or neg_changed or FULL):  # consumo: sin novedades = una línea
-            print(f"[{pid}] LINT: 0 errores, {len(warns)} avisos (sin novedades)")
+        if not (errs or news or neg_changed or FULL):  # token budget: nothing new = one line
+            print(f"[{pid}] LINT: 0 errors, {len(warns)} warnings (nothing new)")
             continue
-        print(f"[{pid}] LINT: {len(errs)} errores, {len(warns)} avisos ({len(news)} nuevos)")
+        print(f"[{pid}] LINT: {len(errs)} errors, {len(warns)} warnings ({len(news)} new)")
         for c, lvl, m in errs:
             print(f"  {c} · {lvl} · {m}")
         for c, m in (news if not FULL else [(c, m) for c, lvl, m in warns]):
             print(f"  {c} · {m if FULL else m[:90]}")
         if neg and (neg_changed or FULL):
-            print(f"[{pid}] R54: {len(neg)} negación(es) en el bloque (revisa si reaccionan a un resultado anterior)")
+            print(f"[{pid}] R54: {len(neg)} negation(s) in the block (check whether they react to an earlier result)")
             if FULL:
                 print("\n".join(neg[:3]) + ("\n  …" if len(neg) > 3 else ""))
     try:

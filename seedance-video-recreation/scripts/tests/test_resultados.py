@@ -72,7 +72,7 @@ class TestVeredictos(Base):
         self.run_cmd("fallo", "DEP-002", "camara")  # la quita
         self.run_cmd("fallo", "DEP-002", "audio")   # la pone
         self.assertEqual(self.fila("lote19-v30-r")["fallos"], ["manos", "audio"])
-        self.assertIn("Manos y objetos", self.run_cmd("fallos"))
+        self.assertIn("Hands and objects", self.run_cmd("fallos"))
 
     def test_quitar_veredicto_restaura_el_catalogo(self):
         self.run_cmd("veredicto", "DEP-002", "mal")
@@ -86,7 +86,7 @@ class TestVeredictos(Base):
         self.run_cmd("veredicto", "ROL-001", "bien")
         f = self.fila("lote17-v1-r")
         self.assertEqual((f["veredicto"], f["fallos"], f["intento"]), ("bien", [], 1))
-        self.assertIn("Salieron bien al primer intento: 0 de 1", self.run_cmd("resumen"))
+        self.assertIn("Turned out well on the first attempt: 0 of 1", self.run_cmd("resumen"))
 
     def test_corregido_abre_un_intento_nuevo(self):
         self.run_cmd("veredicto", "ROL-001", "mal", "--fallos", "camara")
@@ -97,7 +97,7 @@ class TestVeredictos(Base):
         self.run_cmd("corregido", "ROL-001", "--nota", "cámara fija")
         r = self.estado()["resumen"]
         self.assertEqual((r["por_corregir"], r["por_regenerar"]), (0, 1))
-        self.assertIn("No hay videos", self.run_cmd("fallos"))
+        self.assertIn("There are no generated videos", self.run_cmd("fallos"))
         self.run_cmd("veredicto", "ROL-001", "bien")
         f = self.fila("lote17-v1-r")
         self.assertEqual((f["veredicto"], f["intento"], f["corregido"]), ("bien", 2, False))

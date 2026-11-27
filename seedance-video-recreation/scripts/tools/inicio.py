@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Hojas ampliadas a 0.125 s (R79): inicio o video completo por ventanas de 1.5 s.
+"""Enlarged sheets at 0.125 s (R79): the start, or the whole video in 1.5 s windows.
 
-Las hojas de contactos de 0.25 s no dejan ver objetos pequeños (un balón son ~3 píxeles) ni quién los puso en
-movimiento. Esto genera, para cada zona (arriba-izq., arriba-der., centro, abajo-izq., abajo-der.), una hoja con
-fotogramas a 0.125 s recortados y ampliados x2, para leer a ojo el ORIGEN de lo que se mueve (quién lanza, de dónde
-sale, qué lado de la red/mesa/puerta).
+0.25 s contact sheets do not show small objects (a ball is ~3 pixels) or who set them in motion. For each zone
+(top-left, top-right, center, bottom-left, bottom-right) this generates a sheet of frames at 0.125 s, cropped and
+enlarged x2, so the ORIGIN of whatever moves can be read by eye (who throws, where it comes from, which side of the
+net/table/door).
 
-Uso:
-  python3 tools/inicio.py <id>                      # solo el primer 1.5 s  -> verif/inicio-<zona>.jpg
-  python3 tools/inicio.py <id> --t0 2 --t1 3.5      # una ventana concreta  -> verif/inicio-<zona>.jpg
-  python3 tools/inicio.py <id> --todo               # TODO el video en ventanas de 1.5 s
-                                                    #   -> verif/ventana-<t0>-<zona>.jpg + verif/ventanas.md (registro)
-  python3 tools/inicio.py <id> --revisar            # lista las ventanas del registro aún PENDIENTES (sale 1 si hay)
+Usage:
+  python3 tools/inicio.py <id>                      # only the first 1.5 s  -> verif/inicio-<zone>.jpg
+  python3 tools/inicio.py <id> --t0 2 --t1 3.5      # one specific window   -> verif/inicio-<zone>.jpg
+  python3 tools/inicio.py <id> --todo               # the WHOLE video in 1.5 s windows
+                                                    #   -> verif/ventana-<t0>-<zone>.jpg + verif/ventanas.md (log)
+  python3 tools/inicio.py <id> --revisar            # lists the log windows still PENDIENTE (exit 1 if any)
 
-El registro verif/ventanas.md tiene una sección por ventana con 5 preguntas fijas y «Estado: PENDIENTE»; al leer
-las hojas de esa ventana se rellena y se cambia a «Estado: LEÍDA». El lint (W4) avisa si falta el registro o hay
-ventanas pendientes. Las hojas no sustituyen mirar el video: solo dejan a mano el detalle que 0.25 s no alcanza.
+The log verif/ventanas.md has one section per window with 5 fixed questions and "Estado: PENDIENTE" (status: pending);
+when the sheets of that window are read it is filled in and changed to "Estado: LEÍDA" (read). The lint (W4) warns if the
+log is missing or windows are still pending. The sheets do not replace watching the video: they only put within reach
+the detail that 0.25 s does not give.
 """
 import argparse
 import json
@@ -34,12 +35,12 @@ ZONAS = {
 VENTANA = 1.5
 
 PLANTILLA = """## {a}-{b} s
-- Estado: PENDIENTE
-- Qué se mueve o cambia en esta ventana:
-- Origen de cada objeto en movimiento (quién lo pone así y desde qué lado):
-- Objetos que entran o salen del encuadre (cuándo y por dónde):
-- Personas: posición (% del ancho), lado de la red/mesa/puerta, quién está delante y quién detrás:
-- Cámara: qué se ve ahora que antes no (giro, zoom, avance):
+- Estado: PENDIENTE (pending; change to LEÍDA = read, once the window's sheets are read)
+- What moves or changes in this window:
+- Origin of each moving object (who sets it moving and from which side):
+- Objects that enter or leave the frame (when and where):
+- People: position (% of the width), side of the net/table/door, who is in front and who behind:
+- Camera: what is visible now that was not before (pan, zoom, advance):
 """
 
 
@@ -59,7 +60,7 @@ def hojas(ev, src, t0, t1, fps, prefijo):
 
 
 def pendientes(ruta):
-    """Ventanas del registro con «Estado: PENDIENTE» (o None si no existe el registro)."""
+    """Log windows with "Estado: PENDIENTE" (or None if the log does not exist)."""
     if not os.path.exists(ruta):
         return None
     texto = open(ruta, encoding="utf-8").read()
@@ -81,23 +82,23 @@ def main():
     if a.revisar:
         p = pendientes(registro)
         if p is None:
-            sys.exit("No hay registro %s: ejecuta --todo." % registro)
-        print("Ventanas pendientes: %s" % (", ".join(p) if p else "ninguna"))
+            sys.exit("No log %s: run --todo." % registro)
+        print("Pending windows: %s" % (", ".join(p) if p else "none"))
         sys.exit(1 if p else 0)
     meta = json.load(open(os.path.join(ev, "meta.json"), encoding="utf-8"))
     src = meta.get("source", "")
     if not os.path.exists(src):
-        sys.exit("No existe el video original: %s" % src)
+        sys.exit("The original video does not exist: %s" % src)
     os.makedirs(os.path.join(ev, "verif"), exist_ok=True)
     if not a.todo:
         for s in hojas(ev, src, a.t0, a.t1, a.fps, "inicio"):
             print(s)
-        print("Cada hoja: %d fotogramas, %g s entre ellos, desde %g s (izq→der, arriba→abajo)." % (
+        print("Each sheet: %d frames, %g s apart, starting at %g s (left→right, top→bottom)." % (
             int(round((a.t1 - a.t0) * a.fps)), 1 / a.fps, a.t0))
         return
     dur = float(meta.get("duration_s", 0) or 0)
     if dur <= 0:
-        sys.exit("meta.json no tiene duration_s.")
+        sys.exit("meta.json has no duration_s.")
     ventanas, t = [], 0.0
     while t < dur - 0.05:
         ventanas.append((t, min(t + VENTANA, dur)))
@@ -109,9 +110,9 @@ def main():
             print(s)
         clave = "## %g-%g s" % (t0, t1)
         if clave not in previo:
-            nuevo += ("\n" if nuevo else "# Registro por ventanas (R79): %s\n\n" % a.id) + PLANTILLA.format(a="%g" % t0, b="%g" % t1)
+            nuevo += ("\n" if nuevo else "# Window log (R79): %s\n\n" % a.id) + PLANTILLA.format(a="%g" % t0, b="%g" % t1)
     open(registro, "w", encoding="utf-8").write(nuevo)
-    print("%d ventanas de ≤%g s; %d hojas. Rellena %s (una sección por ventana) y marca «Estado: LEÍDA»." % (
+    print("%d windows of ≤%g s; %d sheets. Fill in %s (one section per window) and mark \"Estado: LEÍDA\"." % (
         len(ventanas), VENTANA, len(ventanas) * len(ZONAS), registro))
 
 

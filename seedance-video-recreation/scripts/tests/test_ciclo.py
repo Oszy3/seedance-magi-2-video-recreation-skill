@@ -99,7 +99,7 @@ class Consumo(Base):
         with mock.patch("builtins.print"):
             with self.assertRaises(SystemExit) as cm:
                 C.cmd_brief(PID, C.MAX_ITER + 1)
-        self.assertIn("LÍMITE", str(cm.exception))
+        self.assertIn("LIMIT", str(cm.exception))
         self.assertFalse(os.path.exists(os.path.join(self.ev, f"encargo-{C.MAX_ITER + 1}.txt")))
 
     def test_puntual_sin_fase_a_si_solo_cambia_redaccion_no_espacial(self):
@@ -231,7 +231,7 @@ class Presupuesto(Base):
         self.preparar()
         for k in range(C.PRESUPUESTO["COMPLETA"][1] + 1):
             open(os.path.join(self.ev, "auditor", f"tira-{k}.jpg"), "w").write("x")
-        self.assertTrue(any("imágenes generadas" in e for e in self.errs()))
+        self.assertTrue(any("images generated" in e for e in self.errs()))
 
     def test_consolidar_separa_lo_no_verificado(self):
         self.preparar()
@@ -249,7 +249,7 @@ class Cola(Base):
             C.cmd_cola(["iniciar", "a"])
             with self.assertRaises(SystemExit) as cm:
                 C.cmd_cola(["iniciar", "b"])
-            self.assertIn("COLA LLENA", str(cm.exception))
+            self.assertIn("QUEUE FULL", str(cm.exception))
             C.cmd_cola(["terminar", "a"])
             C.cmd_cola(["iniciar", "b"])
         self.assertEqual(C._cola()["activos"], ["b"])
@@ -263,7 +263,7 @@ class Cola(Base):
             self.assertEqual(C._cola()["espera_ultimo"], "c")
             with self.assertRaises(SystemExit) as cm:
                 C.cmd_cola(["iniciar", "d"])
-            self.assertIn("EN ESPERA", str(cm.exception))
+            self.assertIn("WAITING", str(cm.exception))
             C.cmd_cola(["entregar", "a"])  # pedir uno que no es el último no libera la espera
             with self.assertRaises(SystemExit):
                 C.cmd_cola(["iniciar", "d"])
@@ -298,7 +298,7 @@ class Cola(Base):
             C.cmd_cola(["iniciar", "x"])
             with self.assertRaises(SystemExit) as cm:
                 C.cmd_brief(PID, 1)
-        self.assertIn("COLA LLENA", str(cm.exception))
+        self.assertIn("QUEUE FULL", str(cm.exception))
 
 
 class Protocolo(Base):
@@ -314,7 +314,7 @@ class Protocolo(Base):
     def test_tabla_incompleta(self):
         self.preparar()
         errs, _ = C.comprobar_protocolo(PID, 1, self.informe({self.crit[0]: "RESPALDADA"}))
-        self.assertTrue(any("no asigna estado" in e for e in errs))
+        self.assertTrue(any("assigns no status" in e for e in errs))
 
     def test_critica_contradicha_o_insuficiente_bloquea(self):
         self.preparar()
@@ -329,7 +329,7 @@ class Protocolo(Base):
         self.preparar()
         os.remove(os.path.join(self.ev, "auditor", "registro-1.json"))
         errs, _ = C.comprobar_protocolo(PID, 1, self.informe({i: "RESPALDADA" for i in self.crit}))
-        self.assertTrue(any("fase A no se hizo" in e for e in errs))
+        self.assertTrue(any("phase A was not done" in e for e in errs))
 
     def test_completo_pasa(self):
         self.preparar()
@@ -362,12 +362,12 @@ class Protocolo(Base):
             open(path, "w").write(self.informe({self.crit[0]: "RESPALDADA"}))
             with self.assertRaises(SystemExit) as cm:
                 C.cmd_sello(PID, 1)
-            self.assertIn("protocolo", str(cm.exception))
+            self.assertIn("protocol", str(cm.exception))
             self.assertFalse(os.path.exists(os.path.join(self.ev, "sello.json")))
             open(path, "w").write(self.informe({i: "RESPALDADA" for i in self.crit}))
             C.cmd_sello(PID, 1)
             self.assertTrue(os.path.exists(os.path.join(self.ev, "sello.json")))
-            self.assertIn("protocolo v2", json.load(open(os.path.join(self.ev, "sello.json")))["protocolo"])
+            self.assertIn("protocol v2", json.load(open(os.path.join(self.ev, "sello.json")))["protocolo"])
 
     def test_consolidar_lista_los_fallos_del_protocolo(self):
         self.preparar()
@@ -385,7 +385,7 @@ class Protocolo(Base):
         with mock.patch.object(C.LP, "lint", return_value=[]), mock.patch("builtins.print"):
             open(os.path.join(self.ev, "auditor", "informe-1.md"), "w").write(self.informe({}))
             C.cmd_sello(PID, 1)
-        self.assertIn("anterior", json.load(open(os.path.join(self.ev, "sello.json")))["protocolo"])
+        self.assertIn("previous", json.load(open(os.path.join(self.ev, "sello.json")))["protocolo"])
 
 
 if __name__ == "__main__":

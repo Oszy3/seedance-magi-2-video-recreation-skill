@@ -1,6 +1,6 @@
 # Delivering a prompt in the chat
 
-Everything the user needs goes in the chat, in their language (the prompt itself stays in English). Long reports stay in files; the chat carries the summary. Use this order.
+Everything the user needs goes in the chat, in their working language (`project.json` → `user_language`; the prompt itself stays in English). Long reports stay in files; the chat carries the summary. Use this order.
 
 ## 1. Status card
 

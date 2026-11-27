@@ -1,9 +1,9 @@
-"""Turno compartido entre sesiones: ejecuta un comando pesado de uno en uno.
+"""Turn shared between sessions: runs a heavy command one at a time.
 
-Uso: py tools/turno.py [--nombre preparar] -- <comando ...>
-Espera a que nadie más tenga el turno (archivo evidencia/.turno-<nombre>.lock), ejecuta el
-comando y libera el turno. Un turno de más de 60 min se considera abandonado y se toma.
-Sale con el código del comando.
+Usage: py tools/turno.py [--nombre preparar] -- <command ...>
+Waits until nobody else holds the turn (file evidencia/.turno-<name>.lock), runs the
+command and releases the turn. A turn older than 60 min is considered abandoned and is taken over.
+Exits with the command's exit code.
 """
 import os
 import subprocess
@@ -41,7 +41,7 @@ def main(argv):
                 continue
             if not avisado:
                 with open(lock, encoding="utf-8", errors="replace") as f:
-                    print(f"turno ocupado por: {f.read()} — esperando…", flush=True)
+                    print(f"turn held by: {f.read()} - waiting...", flush=True)
                 avisado = True
             time.sleep(10)
     try:

@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""PARTITURA de acciones del video ORIGINAL (medición por código; el generador escribe solo lo que ella respalde).
+"""SCORE of actions of the ORIGINAL video (measured by code; the generator writes only what the score supports).
 
-Uso (con el Python del entorno aislado, que tiene MediaPipe):
+Usage (with the isolated environment's Python, which has MediaPipe):
     ~/.cache/seedance-tools/venv-mp/Scripts/python.exe tools/prepaso.py <id> [--t0 0 --t1 7 --paso 0.125]
-Escribe evidencia/<id>/medidas/partitura.md y partitura.json. Por cada instante:
-  - BRAZOS por persona (pose): muñeca izquierda/derecha DE LA PERSONA «arriba» (por encima del hombro), «medio» o «abajo», y su x
-    en el encuadre (0-100 %). Izquierda/derecha = lados del CUERPO de la persona (si está de frente, su izquierda cae a la
-    DERECHA del encuadre; de espaldas, a la izquierda). Las personas se numeran de izquierda a derecha del encuadre en cada instante
-    (sin seguimiento: una persona puede cambiar de número si dos se cruzan).
-  - CARA (blendshapes): sonrisa, boca abierta, parpadeo y mirada (ojos respecto a la cabeza; con la cabeza girada la mirada real
-    puede ser otra: contrastar con un recorte de la cara).
-  - MANOS (hand landmarker): lado, posición y gesto (abierta / puño / señalando).
-  - BALÓN (detector de objetos, clase «sports ball»): posición y tamaño.
-  - CONTACTOS: distancia mínima entre muñecas de personas distintas («manos cerca» si < 10 % del ancho).
-  - CÁMARA en palabras (camera.txt): giro a izquierda/derecha, arriba/abajo, acercamiento. Convención de camera.txt: pan_x > 0 =
-    la ESCENA se mueve a la derecha = la cámara gira a la IZQUIERDA; pan_y > 0 = la escena baja = la cámara se inclina HACIA ARRIBA.
-LÍMITES: personas pequeñas (<10 % del alto), de espaldas, borrosas o muy ocluidas se detectan mal («?» = sin datos fiables); la
-cámara en movimiento no se descuenta en las posiciones; nada de esto sustituye a mirar los fotogramas: es la base para escribir con
-precisión y para saber qué preguntar al usuario.
+Writes evidencia/<id>/medidas/partitura.md and partitura.json. For each instant:
+  - ARMS per person (pose): the person's left/right wrist "up" (above the shoulder), "mid" or "down", and its x in the frame
+    (0-100 %). Left/right = sides of the person's BODY (facing the camera, their left falls on the RIGHT of the frame; with their
+    back to the camera, on the left). People are numbered left to right of the frame at each instant (no tracking: a person can
+    change number if two cross).
+  - FACE (blendshapes): smile, open mouth, blink and gaze (eyes relative to the head; with the head turned the real gaze may be
+    different: check against a crop of the face).
+  - HANDS (hand landmarker): side, position and gesture (open / fist / pointing).
+  - BALL (object detector, class "sports ball"): position and size.
+  - CONTACTS: minimum distance between wrists of different people ("hands close" if < 10 % of the width).
+  - CAMERA in words (camera.txt): pan left/right, tilt up/down, move closer. camera.txt convention: pan_x > 0 = the SCENE moves
+    right = the camera turns LEFT; pan_y > 0 = the scene moves down = the camera tilts UP.
+LIMITS: small people (<10 % of the height), seen from behind, blurry or heavily occluded are detected badly ("?" = no reliable
+data); camera movement is not subtracted from the positions; none of this replaces looking at the frames: it is the basis for
+writing precisely and for knowing what to ask the user.
 """
 import argparse, json, math, os, re, subprocess, sys, tempfile
 
@@ -41,10 +41,10 @@ def video_de(pid):
 
 
 def camara_en_palabras(pid):
-    """Segmentos de movimiento de cámara a partir de camera.txt (acumulados cada 0.5 s)."""
+    """Camera-movement segments from camera.txt (accumulated every 0.5 s)."""
     p = ev(pid, "camera.txt")
     if not os.path.exists(p):
-        return ["(sin camera.txt)"]
+        return ["(no camera.txt)"]
     filas = []
     for l in open(p, encoding="utf-8"):
         m = re.match(r"\s*(\d+\.\d+)\s+(-?\d+\.\d+)\s+(-?\d+\.\d+)\s+(\d+\.\d+)\s+(\d+\.\d+)", l)
@@ -55,31 +55,31 @@ def camara_en_palabras(pid):
         dx, dy, dz = b[1] - a[1], b[2] - a[2], b[3] / a[3] - 1
         partes = []
         if abs(dx) >= 2.0:
-            partes.append("la cámara gira a la IZQUIERDA (la escena va a la derecha) %.0f %%" % abs(dx) if dx > 0 else
-                          "la cámara gira a la DERECHA (la escena va a la izquierda) %.0f %%" % abs(dx))
+            partes.append("the camera turns LEFT (the scene goes right) %.0f %%" % abs(dx) if dx > 0 else
+                          "the camera turns RIGHT (the scene goes left) %.0f %%" % abs(dx))
         if abs(dy) >= 2.0:
-            partes.append("se inclina HACIA ARRIBA %.0f %%" % abs(dy) if dy > 0 else "se inclina HACIA ABAJO %.0f %%" % abs(dy))
+            partes.append("tilts UP %.0f %%" % abs(dy) if dy > 0 else "tilts DOWN %.0f %%" % abs(dy))
         if abs(dz) >= 0.03:
-            partes.append("se ACERCA (zoom o avance, no se distingue) ×%.2f" % (1 + dz) if dz > 0 else
-                          "se ALEJA (zoom o retroceso, no se distingue) ×%.2f" % (1 + dz))
+            partes.append("moves CLOSER (zoom or dolly, cannot tell) x%.2f" % (1 + dz) if dz > 0 else
+                          "moves AWAY (zoom or pull-back, cannot tell) x%.2f" % (1 + dz))
         if partes:
             out.append("- %.1f-%.1f s (conf %.2f): %s" % (a[0], b[0], (a[4] + b[4]) / 2, "; ".join(partes)))
-    return out or ["- sin movimiento de cámara medible (camera.txt)"]
+    return out or ["- no measurable camera movement (camera.txt)"]
 
 
 def dedos(h):
-    """Gesto de una mano a partir de 21 puntos (índices MediaPipe)."""
+    """Gesture of one hand from 21 points (MediaPipe indices)."""
     w = h[0]
     d = lambda p: math.hypot(p.x - w.x, p.y - w.y)
     ext = [d(h[t]) > d(h[p]) * 1.08 for t, p in ((8, 6), (12, 10), (16, 14), (20, 18))]
     n = sum(ext)
     if n == 0:
-        return "puño"
+        return "fist"
     if ext[0] and n == 1:
-        return "señalando"
+        return "pointing"
     if n >= 3:
-        return "abierta"
-    return "%d dedos" % n
+        return "open"
+    return "%d fingers" % n
 
 
 def main():
@@ -102,7 +102,7 @@ def main():
     if os.path.exists(src):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a.t0), "-to", str(t1), "-i", src, "-vf", "fps=%g" % fps,
                         os.path.join(tmp, "f_%04d.png")], check=True)
-    else:  # el video original ya no está: se usan los fotogramas del paquete de evidencia (4 fps, paso fijo 0.25 s)
+    else:  # the original video is gone: use the evidence package frames (4 fps, fixed step 0.25 s)
         import shutil
         a.paso = 0.25
         fdir = ev(a.id, "frames")
@@ -112,7 +112,7 @@ def main():
             if m and a.t0 - 1e-6 <= float(m.group(1)) <= t1 + 1e-6:
                 k += 1
                 shutil.copy(os.path.join(fdir, fn), os.path.join(tmp, "f_%04d.jpg" % k))
-        print("AVISO: no existe %s; se usan los fotogramas de evidencia a 0.25 s" % src)
+        print("WARNING: %s does not exist; using the evidence frames at 0.25 s" % src)
     frames = sorted(f for f in os.listdir(tmp) if f.endswith((".png", ".jpg")))
 
     B = mpt.BaseOptions
@@ -143,7 +143,7 @@ def main():
                 if not (ok(w) and ok(s)):
                     return {"estado": "?", "x": None}
                 y = lm[w].y
-                est = "arriba" if y < lm[s].y - 0.02 else ("medio" if y < hip_y else "abajo")
+                est = "up" if y < lm[s].y - 0.02 else ("mid" if y < hip_y else "down")
                 return {"estado": est, "x": round(lm[w].x * 100)}
             cx = (lm[11].x + lm[12].x + lm[23].x + lm[24].x) / 4
             r["personas"].append({"cx": round(cx * 100), "izq": brazo(15, 11), "der": brazo(16, 12),
@@ -160,16 +160,16 @@ def main():
             v = ((d.get("eyeLookUpLeft", 0) + d.get("eyeLookUpRight", 0)) - (d.get("eyeLookDownLeft", 0) + d.get("eyeLookDownRight", 0))) / 2
             mir = []
             if h > 0.25:
-                mir.append("a SU izquierda")
+                mir.append("to THEIR left")
             elif h < -0.25:
-                mir.append("a SU derecha")
+                mir.append("to THEIR right")
             if v > 0.25:
-                mir.append("arriba")
+                mir.append("up")
             elif v < -0.25:
-                mir.append("abajo")
+                mir.append("down")
             nar = fr.face_landmarks[k][1]
             r["caras"].append({"x": round(fr.face_landmarks[k][1].x * 100), "sonrisa": round(sonrisa, 2), "boca": round(boca, 2),
-                               "parpadeo": round(parp, 2), "mirada": " y ".join(mir) or "al frente/objetivo"})
+                               "parpadeo": round(parp, 2), "mirada": " and ".join(mir) or "straight ahead/at the lens"})
         r["caras"].sort(key=lambda c: c["x"])
         hr = hand.detect(img)
         for k, h in enumerate(hr.hand_landmarks):
@@ -196,26 +196,26 @@ def main():
     os.makedirs(ev(a.id, "medidas"), exist_ok=True)
     json.dump({"id": a.id, "fuente": src, "paso": a.paso, "t0": a.t0, "t1": t1, "filas": rows},
               open(ev(a.id, "medidas", "partitura.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    L = ["# Partitura de acciones: %s (%.3f-%.3f s, paso %.3f s)" % (a.id, a.t0, t1, a.paso), "",
-         "Medición por código (MediaPipe). Lado = lado del CUERPO de la persona; «x» = posición en el encuadre (%). «?» = sin datos fiables.",
-         "Personas numeradas de izquierda a derecha en cada instante. Nada aquí sustituye a mirar los fotogramas.", "",
-         "## Cámara en palabras (camera.txt)"] + camara_en_palabras(a.id) + ["", "## Por instante"]
+    L = ["# Action score: %s (%.3f-%.3f s, step %.3f s)" % (a.id, a.t0, t1, a.paso), "",
+         "Measured by code (MediaPipe). Side = side of the person's BODY; \"x\" = position in the frame (%). \"?\" = no reliable data.",
+         "People numbered left to right at each instant. Nothing here replaces looking at the frames.", "",
+         "## Camera in words (camera.txt)"] + camara_en_palabras(a.id) + ["", "## Per instant"]
     for r in rows:
         partes = []
         for k, p in enumerate(r["personas"]):
-            partes.append("P%d(x%d%%) izq:%s%s der:%s%s" % (k + 1, p["cx"], p["izq"]["estado"], "" if p["izq"]["x"] is None else "@%d" % p["izq"]["x"],
+            partes.append("P%d(x%d%%) left:%s%s right:%s%s" % (k + 1, p["cx"], p["izq"]["estado"], "" if p["izq"]["x"] is None else "@%d" % p["izq"]["x"],
                                                               p["der"]["estado"], "" if p["der"]["x"] is None else "@%d" % p["der"]["x"]))
         if r["caras"]:
-            partes.append("CARAS " + "; ".join("x%d%%: sonrisa %.2f boca %.2f parpadeo %.2f mirada %s" % (c["x"], c["sonrisa"], c["boca"], c["parpadeo"], c["mirada"]) for c in r["caras"]))
+            partes.append("FACES " + "; ".join("x%d%%: smile %.2f mouth %.2f blink %.2f gaze %s" % (c["x"], c["sonrisa"], c["boca"], c["parpadeo"], c["mirada"]) for c in r["caras"]))
         if r["manos"]:
-            partes.append("MANOS " + "; ".join("%s x%d%% y%d%% %s" % (m["lado_mediapipe"], m["x"], m["y"], m["gesto"]) for m in r["manos"]))
+            partes.append("HANDS " + "; ".join("%s x%d%% y%d%% %s" % (m["lado_mediapipe"], m["x"], m["y"], m["gesto"]) for m in r["manos"]))
         if r["balon"]:
-            partes.append("BALÓN x%d%% y%d%% (ancho %.1f%%)" % (r["balon"]["x"], r["balon"]["y"], r["balon"]["ancho"]))
+            partes.append("BALL x%d%% y%d%% (width %.1f%%)" % (r["balon"]["x"], r["balon"]["y"], r["balon"]["ancho"]))
         if r["contactos"] is not None and r["contactos"] < 10:
-            partes.append("**MANOS CERCA entre personas (%d %% del ancho)**" % r["contactos"])
-        L.append("- %.3f s: %s" % (r["t"], " | ".join(partes) if partes else "(sin detecciones)"))
+            partes.append("**HANDS CLOSE between people (%d %% of the width)**" % r["contactos"])
+        L.append("- %.3f s: %s" % (r["t"], " | ".join(partes) if partes else "(no detections)"))
     open(ev(a.id, "medidas", "partitura.md"), "w", encoding="utf-8").write("\n".join(L) + "\n")
-    print("OK partitura -> evidencia/%s/medidas/partitura.md (%d instantes)" % (a.id, len(rows)))
+    print("OK score -> evidencia/%s/medidas/partitura.md (%d instants)" % (a.id, len(rows)))
 
 
 if __name__ == "__main__":

@@ -1,36 +1,36 @@
 #!/usr/bin/env python3
-"""Resultados de los videos GENERADOS en Higgsfield: veredicto del usuario, video generado y comparación con el original.
+"""Results of the videos GENERATED in Higgsfield: the user's verdict, the generated video and a comparison with the original.
 
-El resto del proyecto cuida que el prompt se parezca al original; esto registra cómo salió el video que el prompt produjo.
-Lo usa el mod seedance-resultados (panel «Resultados», /resultados) y también se puede llamar a mano.
+The rest of the project makes sure the prompt resembles the original; this records how the video the prompt produced turned out.
+It is used by the optional results panel mod and can also be called by hand.
 
-Uso (el video se nombra por código ROL-014 o por id interno lote19-v37-r):
-  py tools/resultados.py estado                              # JSON para el panel
-  py tools/resultados.py veredicto <video> bien|regular|mal|ninguno [--fallos camara,manos] [--nota "…"]
-  py tools/resultados.py fallo <video> <etiqueta>            # pone o quita una etiqueta de fallo
-  py tools/resultados.py nota <video> "texto"
-  py tools/resultados.py adjuntar <video> <ruta.mp4>|--ultimo # copia el generado a evidencia/<id>/generado/ y arma la hoja
-  py tools/resultados.py quitar <video>                      # deshace el último «adjuntar» (asignación equivocada)
-  py tools/resultados.py hoja <video>                        # (re)hace la comparación; imprime la ruta del HTML
-  py tools/resultados.py ignorar <ruta>|--todos              # una descarga que no es de este proyecto
-  py tools/resultados.py fallos                              # lista para Claude: lo que falta corregir
-  py tools/resultados.py corregido <video> [--nota "qué cambió"]
-  py tools/resultados.py resumen                             # estadísticas: qué falla más y dónde
-  py tools/resultados.py carpeta <ruta>                      # dónde caen las descargas (por defecto ~/Downloads, hf_*.mp4)
+Usage (a video is named by its code ROL-014 or by its internal id lote19-v37-r):
+  py tools/resultados.py estado                              # JSON for the panel
+  py tools/resultados.py veredicto <video> bien|regular|mal|ninguno [--fallos camara,manos] [--nota "..."]   # good|fair|bad|none
+  py tools/resultados.py fallo <video> <label>               # adds or removes a failure label
+  py tools/resultados.py nota <video> "text"
+  py tools/resultados.py adjuntar <video> <path.mp4>|--ultimo # copies the generated video to evidencia/<id>/generado/ and builds the sheet
+  py tools/resultados.py quitar <video>                      # undoes the last "adjuntar" (wrong assignment)
+  py tools/resultados.py hoja <video>                        # (re)builds the comparison; prints the HTML path
+  py tools/resultados.py ignorar <path>|--todos              # a download that does not belong to this project
+  py tools/resultados.py fallos                              # list for Claude: what is left to fix
+  py tools/resultados.py corregido <video> [--nota "what changed"]
+  py tools/resultados.py resumen                             # statistics: what fails most and where
+  py tools/resultados.py carpeta <path>                      # where downloads land (default ~/Downloads, hf_*.mp4)
 
-Datos: catalogo/resultados.json (un «intento» por video generado). Los archivos pesados (copia del generado, tiras de
-fotogramas, comparacion.html) van en evidencia/<id>/generado/, que no se versiona.
-Etiquetas de fallo: camara, manos, cara, movimiento, personas, audio, bloqueado, otro.
+Data: catalogo/resultados.json (one "attempt" per generated video). The heavy files (copy of the generated video, frame
+strips, comparacion.html) go in evidencia/<id>/generado/, which is not versioned.
+Failure labels: camara, manos, cara, movimiento, personas, audio, bloqueado, otro.
 """
 import argparse, datetime, fnmatch, hashlib, html, json, os, pathlib, re, shutil, subprocess, sys, time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 VEREDICTOS = ("bien", "regular", "mal")
-ETIQUETAS = [("camara", "Cámara"), ("manos", "Manos y objetos"), ("cara", "Cara y expresión"), ("movimiento", "Movimiento"),
-             ("personas", "Personas y vestuario"), ("audio", "Audio y diálogo"), ("bloqueado", "Bloqueado"), ("otro", "Otro")]
+ETIQUETAS = [("camara", "Camera"), ("manos", "Hands and objects"), ("cara", "Face and expression"), ("movimiento", "Movement"),
+             ("personas", "People and wardrobe"), ("audio", "Audio and dialogue"), ("bloqueado", "Blocked"), ("otro", "Other")]
 NOMBRE = dict(ETIQUETAS)
-PATRONES = ["hf_*.mp4", "hf_*.mov", "hf_*.webm"]  # así nombra Higgsfield sus descargas (hf_<fecha>_<hora>_<uuid>)
-N = 8  # instantes de la comparación
+PATRONES = ["hf_*.mp4", "hf_*.mov", "hf_*.webm"]  # how Higgsfield names its downloads (hf_<date>_<time>_<uuid>)
+N = 8  # instants of the comparison
 ESTADO_CATALOGO = {"bien": "generado", "regular": "generado", "mal": "rehacer"}
 
 
@@ -65,7 +65,7 @@ def cargar():
     d = d or {}
     d.setdefault("carpetas", [os.path.join(os.path.expanduser("~"), "Downloads")])
     d.setdefault("patrones", list(PATRONES))
-    d.setdefault("desde", time.time() - 2 * 86400)  # las descargas anteriores a la instalación no se ofrecen
+    d.setdefault("desde", time.time() - 2 * 86400)  # downloads older than the installation are not offered
     d.setdefault("ignorados", [])
     d.setdefault("videos", {})
     if nuevo:
@@ -86,11 +86,11 @@ def entrada(ref):
     for e in catalogo():
         if e.get("id", "").lower() == r or e.get("codigo", "").lower() == r:
             return e
-    sys.exit(f"No encuentro el video «{ref}» en el catálogo (usa el código ROL-014 o el id lote19-v37-r).")
+    sys.exit(f"Video \"{ref}\" not found in the catalog (use the code ROL-014 or the id lote19-v37-r).")
 
 
 def estado_catalogo(vid, estado):
-    """Cambia el estado del video en el catálogo y devuelve el que tenía."""
+    """Changes the video's state in the catalog and returns the one it had."""
     cat = catalogo()
     previo = ""
     for e in cat:
@@ -114,7 +114,7 @@ def clave(ruta):
     return os.path.normcase(os.path.abspath(ruta))
 
 
-# ---------- intentos ----------
+# ---------- attempts ----------
 
 def ultimo(d, vid):
     its = d["videos"].get(vid, {}).get("intentos", [])
@@ -130,7 +130,7 @@ def nuevo_intento(d, vid):
 
 
 def abierto(d, vid):
-    """El intento en curso: el último si aún no se corrigió su prompt; si no, uno nuevo."""
+    """The attempt in progress: the last one if its prompt has not been corrected yet; otherwise a new one."""
     it = ultimo(d, vid)
     return it if it and not it.get("corregido") else nuevo_intento(d, vid)
 
@@ -146,7 +146,7 @@ def limpiar_vacio(d, vid):
 # ---------- video ----------
 
 def sonda(ruta):
-    """(duración, ancho, alto) con ffprobe; None si no se puede leer."""
+    """(duration, width, height) with ffprobe; None if it cannot be read."""
     try:
         r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
                             "-of", "json", ruta], capture_output=True, text=True, timeout=30)
@@ -164,7 +164,7 @@ def duracion_cache(ruta, st):
     if k not in cache:
         s = sonda(ruta)
         if s is None:
-            return None  # puede estar a medio descargar: se reintenta en la próxima lectura
+            return None  # it may be half-downloaded: retried on the next read
         cache[k] = round(s[0], 2)
         escribir_json(cache_ruta, cache)
     return cache[k]
@@ -213,17 +213,17 @@ def tira(video, instantes, caja, salida):
 
 
 def hoja(d, e):
-    """Arma evidencia/<id>/generado/comparacion.html con el último generado adjunto. Devuelve la ruta del HTML."""
+    """Builds evidencia/<id>/generado/comparacion.html with the latest attached generated video. Returns the HTML path."""
     vid = e["id"]
     its = [it for it in d["videos"].get(vid, {}).get("intentos", []) if it.get("archivo")]
     if not its:
-        sys.exit(f"{e.get('codigo', vid)}: todavía no tiene un video generado adjunto.")
+        sys.exit(f"{e.get('codigo', vid)}: has no generated video attached yet.")
     it = its[-1]
     gen = p(*it["archivo"].split("/"))
     orig = original_de(e)
     sg = sonda(gen)
     if sg is None:
-        sys.exit(f"No se pudo leer el video generado: {gen}")
+        sys.exit(f"Could not read the generated video: {gen}")
     carpeta = os.path.dirname(gen)
     dg, w, h = sg
     caja = (180, 320) if h >= w else (320, 180)
@@ -252,13 +252,13 @@ def pagina(e, it, gen_nombre, orig_uri, caja):
     tiempos = "".join(f"<span>{t:.1f} s</span>" for t in it["instantes"])
     aviso = ""
     if it.get("dur_original") and abs(it["dur_original"] - it["dur_generado"]) > 0.6:
-        aviso = (f'<p class="av">El original dura {it["dur_original"]:.1f} s y el generado {it["dur_generado"]:.1f} s: '
-                 "se comparan los mismos segundos desde el inicio.</p>")
+        aviso = (f'<p class="av">The original lasts {it["dur_original"]:.1f} s and the generated one {it["dur_generado"]:.1f} s: '
+                 "the same seconds from the start are compared.</p>")
     bloque_orig = (f'<figure><figcaption>Original</figcaption><video id="o" src="{esc(orig_uri)}" muted playsinline></video></figure>'
-                   if orig_uri else '<figure><figcaption>Original</figcaption><p class="av">No encuentro el archivo original.</p></figure>')
+                   if orig_uri else '<figure><figcaption>Original</figcaption><p class="av">The original file was not found.</p></figure>')
     tira_orig = f'<div class="fila"><b>Original</b><img src="original-{n}.jpg" alt="Original"></div>' if orig_uri else ""
-    return f"""<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{esc(e.get('codigo', e['id']))} · comparación</title>
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(e.get('codigo', e['id']))} · comparison</title>
 <style>
 :root{{color-scheme:light dark;--b:#d8d2c8;--f:#faf8f4;--t:#2a2622;--m:#7a7167;--a:#6b4fbb}}
 @media(prefers-color-scheme:dark){{:root{{--b:#3a352f;--f:#1b1917;--t:#ece7df;--m:#a39688;--a:#b9a4f5}}}}
@@ -274,32 +274,32 @@ button.p{{background:var(--a);color:#fff;border-color:var(--a)}} input[type=rang
 .sc{{overflow-x:auto}} .sc>div{{min-width:720px}}
 </style>
 <h1>{esc(e.get('codigo', ''))} · {esc(e.get('titulo', e['id']))}</h1>
-<p class="m">{esc(e['id'])} · intento {n} · generado de {it['dur_generado']:.1f} s. {esc(e.get('descripcion', ''))}</p>
+<p class="m">{esc(e['id'])} · attempt {n} · generated video of {it['dur_generado']:.1f} s. {esc(e.get('descripcion', ''))}</p>
 {aviso}
 <div class="dos">{bloque_orig}
-<figure><figcaption>Generado</figcaption><video id="g" src="{esc(gen_nombre)}" playsinline></video></figure></div>
-<div class="ctl"><button class="p" id="play">▶ Reproducir los dos</button><button id="ini">⏮ Inicio</button>
+<figure><figcaption>Generated</figcaption><video id="g" src="{esc(gen_nombre)}" playsinline></video></figure></div>
+<div class="ctl"><button class="p" id="play">▶ Play both</button><button id="ini">⏮ Start</button>
 <input type="range" id="barra" min="0" max="{it['dur_generado']:.2f}" step="0.01" value="0"><span id="tt">0.0 s</span>
-<select id="vel"><option value="1">Velocidad normal</option><option value="0.5">A la mitad</option><option value="0.25">A un cuarto</option></select>
-<select id="son"><option value="g">Sonido: generado</option><option value="o">Sonido: original</option><option value="n">Sin sonido</option></select></div>
-<p class="m">Los mismos {N} momentos de cada video. El veredicto se marca en el panel «Resultados» de Claude.</p>
+<select id="vel"><option value="1">Normal speed</option><option value="0.5">Half speed</option><option value="0.25">Quarter speed</option></select>
+<select id="son"><option value="g">Sound: generated</option><option value="o">Sound: original</option><option value="n">No sound</option></select></div>
+<p class="m">The same {N} moments of each video. The verdict is marked in the Results panel (or with tools/resultados.py veredicto).</p>
 <div class="sc"><div>{tira_orig}
-<div class="fila"><b>Generado</b><img src="generado-{n}.jpg" alt="Generado"></div><div class="ts">{tiempos}</div></div></div>
+<div class="fila"><b>Generated</b><img src="generado-{n}.jpg" alt="Generated"></div><div class="ts">{tiempos}</div></div></div>
 <script>
 const g=document.getElementById('g'),o=document.getElementById('o'),vs=[g,o].filter(Boolean);
 const play=document.getElementById('play'),barra=document.getElementById('barra'),tt=document.getElementById('tt');
 function ir(t){{vs.forEach(v=>{{v.currentTime=Math.min(t,(v.duration||t)-0.05)}});tt.textContent=t.toFixed(1)+' s'}}
-play.onclick=()=>{{if(g.paused){{if(g.ended)ir(0);vs.forEach(v=>v.play());play.textContent='⏸ Pausa'}}else{{vs.forEach(v=>v.pause());play.textContent='▶ Reproducir los dos'}}}};
-document.getElementById('ini').onclick=()=>{{vs.forEach(v=>v.pause());ir(0);barra.value=0;play.textContent='▶ Reproducir los dos'}};
+play.onclick=()=>{{if(g.paused){{if(g.ended)ir(0);vs.forEach(v=>v.play());play.textContent='⏸ Pause'}}else{{vs.forEach(v=>v.pause());play.textContent='▶ Play both'}}}};
+document.getElementById('ini').onclick=()=>{{vs.forEach(v=>v.pause());ir(0);barra.value=0;play.textContent='▶ Play both'}};
 barra.oninput=()=>ir(+barra.value);
 g.ontimeupdate=()=>{{barra.value=g.currentTime;tt.textContent=g.currentTime.toFixed(1)+' s';if(o&&Math.abs(o.currentTime-g.currentTime)>0.15&&!o.ended)o.currentTime=g.currentTime}};
-g.onended=()=>{{vs.forEach(v=>v.pause());play.textContent='▶ Reproducir los dos'}};
+g.onended=()=>{{vs.forEach(v=>v.pause());play.textContent='▶ Play both'}};
 document.getElementById('vel').onchange=ev=>vs.forEach(v=>v.playbackRate=+ev.target.value);
 document.getElementById('son').onchange=ev=>{{g.muted=ev.target.value!=='g';if(o)o.muted=ev.target.value!=='o'}};
 </script></html>"""
 
 
-# ---------- órdenes ----------
+# ---------- commands ----------
 
 def cmd_estado(_):
     d = cargar()
@@ -339,7 +339,7 @@ def cmd_veredicto(a):
         estado_catalogo(vid, it.pop("estado_previo", ""))
         limpiar_vacio(d, vid)
         guardar(d)
-        return print(f"{e.get('codigo', vid)}: veredicto quitado")
+        return print(f"{e.get('codigo', vid)}: verdict removed")
     if it["veredicto"] and it["veredicto"] != a.veredicto:
         it["historial"].append([it["fecha"], it["veredicto"]])
     it["veredicto"], it["fecha"], it["sha"] = a.veredicto, ahora(), sha_prompt(vid)
@@ -347,7 +347,7 @@ def cmd_veredicto(a):
         it["fallos"] = []
     for k in [x.strip() for x in (a.fallos or "").split(",") if x.strip()]:
         if k not in NOMBRE:
-            sys.exit("etiqueta válida: " + ", ".join(NOMBRE))
+            sys.exit("valid label: " + ", ".join(NOMBRE))
         if k not in it["fallos"]:
             it["fallos"].append(k)
     if a.nota is not None:
@@ -355,22 +355,22 @@ def cmd_veredicto(a):
     previo = estado_catalogo(vid, ESTADO_CATALOGO[a.veredicto])
     it.setdefault("estado_previo", previo)
     guardar(d)
-    print(f"{e.get('codigo', vid)}: {a.veredicto} (intento {it['n']})")
+    print(f"{e.get('codigo', vid)}: {a.veredicto} (attempt {it['n']})")
 
 
 def cmd_fallo(a):
     d, e = cargar(), entrada(a.video)
     it = ultimo(d, e["id"])
     if not it or it.get("corregido") or it.get("veredicto") not in ("regular", "mal"):
-        sys.exit("Primero marca el video como regular o mal.")
+        sys.exit("First mark the video as regular or mal.")
     if a.etiqueta not in NOMBRE:
-        sys.exit("etiqueta válida: " + ", ".join(NOMBRE))
+        sys.exit("valid label: " + ", ".join(NOMBRE))
     if a.etiqueta in it["fallos"]:
         it["fallos"].remove(a.etiqueta)
     else:
         it["fallos"].append(a.etiqueta)
     guardar(d)
-    print(f"{e.get('codigo', e['id'])}: falla en {', '.join(NOMBRE[k] for k in it['fallos']) or '(sin etiquetas)'}")
+    print(f"{e.get('codigo', e['id'])}: fails in {', '.join(NOMBRE[k] for k in it['fallos']) or '(no labels)'}")
 
 
 def cmd_nota(a):
@@ -379,7 +379,7 @@ def cmd_nota(a):
     it["nota"] = a.texto.strip()
     limpiar_vacio(d, e["id"])
     guardar(d)
-    print(f"{e.get('codigo', e['id'])}: nota guardada")
+    print(f"{e.get('codigo', e['id'])}: note saved")
 
 
 def cmd_adjuntar(a):
@@ -388,15 +388,15 @@ def cmd_adjuntar(a):
     if a.ultimo:
         sueltos = sin_asignar(d, con_duracion=False)
         if not sueltos:
-            sys.exit("No hay descargas nuevas sin asignar en " + ", ".join(d["carpetas"]))
+            sys.exit("There are no new unassigned downloads in " + ", ".join(d["carpetas"]))
         ruta = sueltos[0]["ruta"]
     else:
         ruta = a.ruta
     if not ruta or not os.path.isfile(ruta):
-        sys.exit(f"No existe el archivo: {ruta}")
+        sys.exit(f"File does not exist: {ruta}")
     it = ultimo(d, vid)
     if not it or it.get("corregido") or it.get("archivo"):
-        it = nuevo_intento(d, vid)  # otro video generado = otro intento
+        it = nuevo_intento(d, vid)  # another generated video = another attempt
     carpeta = p("evidencia", vid, "generado")
     os.makedirs(carpeta, exist_ok=True)
     destino = os.path.join(carpeta, f"intento-{it['n']}{os.path.splitext(ruta)[1].lower() or '.mp4'}")
@@ -404,12 +404,12 @@ def cmd_adjuntar(a):
     it["archivo"] = os.path.relpath(destino, ROOT).replace(os.sep, "/")
     it["origen"] = os.path.abspath(ruta)
     guardar(d)
-    print(f"{e.get('codigo', vid)}: adjuntado {os.path.basename(ruta)} (intento {it['n']})")
+    print(f"{e.get('codigo', vid)}: attached {os.path.basename(ruta)} (attempt {it['n']})")
     try:
         print(hoja(d, e))
         guardar(d)
     except subprocess.SubprocessError as err:
-        print(f"AVISO: no se pudo armar la comparación ({err})", file=sys.stderr)
+        print(f"WARNING: could not build the comparison ({err})", file=sys.stderr)
 
 
 def cmd_quitar(a):
@@ -417,7 +417,7 @@ def cmd_quitar(a):
     vid = e["id"]
     it = ultimo(d, vid)
     if not it or not it.get("archivo"):
-        sys.exit(f"{e.get('codigo', vid)}: no tiene un video generado adjunto en su último intento.")
+        sys.exit(f"{e.get('codigo', vid)}: has no generated video attached in its last attempt.")
     carpeta = p("evidencia", vid, "generado")
     for nombre in (os.path.basename(it["archivo"]), f"generado-{it['n']}.jpg", f"original-{it['n']}.jpg", f"comparacion-{it['n']}.jpg"):
         try:
@@ -427,7 +427,7 @@ def cmd_quitar(a):
     it["archivo"], it["origen"] = "", ""
     limpiar_vacio(d, vid)
     guardar(d)
-    print(f"{e.get('codigo', vid)}: video generado quitado (la descarga vuelve a «sin asignar»)")
+    print(f"{e.get('codigo', vid)}: generated video removed (the download goes back to unassigned)")
 
 
 def cmd_hoja(a):
@@ -444,7 +444,7 @@ def cmd_ignorar(a):
         rutas = [a.ruta] if a.ruta else []
     d["ignorados"] += [os.path.abspath(r) for r in rutas if clave(r) not in {clave(x) for x in d["ignorados"]}]
     guardar(d)
-    print(f"{len(rutas)} descarga(s) ignorada(s)")
+    print(f"{len(rutas)} download(s) ignored")
 
 
 def por_corregir(d):
@@ -460,40 +460,40 @@ def cmd_fallos(_):
     d = cargar()
     lista = por_corregir(d)
     if not lista:
-        return print("No hay videos generados por corregir.")
-    print(f"VIDEOS GENERADOS POR CORREGIR ({len(lista)}): veredicto del usuario tras generar en Higgsfield.")
-    print("Es lo que VIO el usuario en el resultado: contrástalo con la comparación y con el prompt antes de cambiar nada.\n")
+        return print("There are no generated videos to fix.")
+    print(f"GENERATED VIDEOS TO FIX ({len(lista)}): the user's verdict after generating in Higgsfield.")
+    print("This is what the user SAW in the result: check it against the comparison and the prompt before changing anything.\n")
     for e, it in lista:
         vid = e["id"]
-        print(f"- {e.get('codigo', '')} · {vid} · «{e.get('titulo', '')}» · intento {it['n']} · {it['veredicto'].upper()}"
-              f" · falla en: {', '.join(NOMBRE[k] for k in it['fallos']) or '(sin etiquetar)'}")
+        print(f"- {e.get('codigo', '')} · {vid} · «{e.get('titulo', '')}» · attempt {it['n']} · {it['veredicto'].upper()}"
+              f" · fails in: {', '.join(NOMBRE[k] for k in it['fallos']) or '(no labels)'}")
         if it.get("nota"):
-            print(f"  nota del usuario: «{it['nota']}»")
+            print(f"  user note: \"{it['nota']}\"")
         cambio = it.get("sha") and it["sha"] != sha_prompt(vid)
-        print(f"  prompt: prompts/{vid}.md ({'CAMBIÓ después del veredicto' if cambio else 'sin cambios desde el veredicto'})")
+        print(f"  prompt: prompts/{vid}.md ({'CHANGED after the verdict' if cambio else 'unchanged since the verdict'})")
         if it.get("archivo"):
             base = f"evidencia/{vid}/generado"
             if it.get("con_original"):
-                print(f"  comparación (fila de arriba = original, abajo = generado; instantes "
+                print(f"  comparison (top row = original, bottom = generated; instants "
                       f"{', '.join(str(t) for t in it.get('instantes', []))} s): {base}/comparacion-{it['n']}.jpg")
             else:
-                print(f"  fotogramas del generado: {base}/generado-{it['n']}.jpg (no se encontró el original)")
-            print(f"  video generado: {it['archivo']} ({it.get('dur_generado', '?')} s; original {it.get('dur_original', '?')} s)")
+                print(f"  frames of the generated video: {base}/generado-{it['n']}.jpg (the original was not found)")
+            print(f"  generated video: {it['archivo']} ({it.get('dur_generado', '?')} s; original {it.get('dur_original', '?')} s)")
         else:
-            print("  sin video generado adjunto: solo hay el veredicto y la nota (pídele el video si hace falta verlo)")
-    print("\nAl corregir cada prompt: py tools/resultados.py corregido <codigo> --nota \"qué cambiaste\"")
+            print("  no generated video attached: only the verdict and note exist (ask the user for the video if you need to see it)")
+    print("\nWhen you fix each prompt: py tools/resultados.py corregido <code> --nota \"what you changed\"")
 
 
 def cmd_corregido(a):
     d, e = cargar(), entrada(a.video)
     it = ultimo(d, e["id"])
     if not it or it.get("veredicto") not in ("regular", "mal"):
-        sys.exit(f"{e.get('codigo', e['id'])}: no tiene un veredicto regular o mal por corregir.")
+        sys.exit(f"{e.get('codigo', e['id'])}: has no regular or mal verdict to fix.")
     it["corregido"] = ahora()
     it["correccion"] = (a.nota or "").strip()
     it["sha_corregido"] = sha_prompt(e["id"])
     guardar(d)
-    print(f"{e.get('codigo', e['id'])}: prompt corregido; queda por volver a generar")
+    print(f"{e.get('codigo', e['id'])}: prompt fixed; it still has to be regenerated")
 
 
 def cmd_resumen(_):
@@ -512,7 +512,7 @@ def cmd_resumen(_):
         fin = vistos[-1]["veredicto"]
         tot[fin] += 1
         dur = e.get("duracion_s") or 0
-        tramo = "hasta 8 s" if dur <= 8 else "9 a 15 s" if dur <= 15 else "más de 15 s"
+        tramo = "up to 8 s" if dur <= 8 else "9 to 15 s" if dur <= 15 else "over 15 s"
         for grupo, k in ((por_cat, e.get("categoria", "?")), (por_dur, tramo)):
             grupo.setdefault(k, {"bien": 0, "regular": 0, "mal": 0})[fin] += 1
         for it in vistos:
@@ -520,23 +520,23 @@ def cmd_resumen(_):
                 por_fallo[k] = por_fallo.get(k, 0) + 1
     n = sum(tot.values())
     if not n:
-        return print("Todavía no hay veredictos de videos generados.")
-    print(f"Videos con veredicto: {n} de {len(cat)} · bien {tot['bien']} · regular {tot['regular']} · mal {tot['mal']}")
-    print(f"Salieron bien al primer intento: {primera[0]} de {primera[1]}")
-    for titulo, grupo in (("Por categoría", por_cat), ("Por duración", por_dur)):
+        return print("There are no verdicts on generated videos yet.")
+    print(f"Videos with a verdict: {n} of {len(cat)} · bien {tot['bien']} · regular {tot['regular']} · mal {tot['mal']}")
+    print(f"Turned out well on the first attempt: {primera[0]} of {primera[1]}")
+    for titulo, grupo in (("By category", por_cat), ("By duration", por_dur)):
         print(titulo + ": " + " · ".join(f"{k}: {g['bien']} bien, {g['regular']} regular, {g['mal']} mal" for k, g in sorted(grupo.items())))
     if por_fallo:
-        print("Lo que más falla: " + " · ".join(f"{NOMBRE.get(k, k)} {c}" for k, c in sorted(por_fallo.items(), key=lambda x: -x[1])))
+        print("What fails most: " + " · ".join(f"{NOMBRE.get(k, k)} {c}" for k, c in sorted(por_fallo.items(), key=lambda x: -x[1])))
 
 
 def cmd_carpeta(a):
     d = cargar()
     ruta = os.path.abspath(a.ruta)
     if not os.path.isdir(ruta):
-        sys.exit(f"No existe la carpeta: {ruta}")
+        sys.exit(f"Folder does not exist: {ruta}")
     d["carpetas"] = [ruta]
     guardar(d)
-    print(f"Las descargas se buscan en {ruta} ({', '.join(d['patrones'])})")
+    print(f"Downloads are searched for in {ruta} ({', '.join(d['patrones'])})")
 
 
 def main():

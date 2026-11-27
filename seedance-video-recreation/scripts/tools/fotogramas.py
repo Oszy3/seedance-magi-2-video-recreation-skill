@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Tira de fotogramas del video ORIGINAL a resolución completa, con rejilla de coordenadas, recorte y cajas medidas.
+"""Strip of frames from the ORIGINAL video at full resolution, with a coordinate grid, crop and measured boxes.
 
-Para qué: las fichas de contacto (360 px, 4 fps) bastan para orientarse, pero no para decidir una trayectoria, un lado o una
-orientación. Esta herramienta saca instantes concretos (cada 0.1-0.25 s) del video, dibuja una rejilla con porcentajes del
-encuadre (x 0-100 arriba, y 0-100 a la izquierda) para LEER posiciones sin estimar a ojo, y opcionalmente las cajas de
-medir_personas.py con su pista, para comprobar que la medición sigue a la persona correcta.
+Why: the contact sheets (360 px, 4 fps) are enough to get oriented, but not to decide a trajectory, a side or an
+orientation. This tool pulls specific instants (every 0.1-0.25 s) from the video, draws a grid with percentages of the
+frame (x 0-100 along the top, y 0-100 down the left) so positions can be READ instead of estimated by eye, and optionally
+the boxes from medir_personas.py with their track, to check the measurement follows the right person.
 
-Uso:
+Usage:
   python3 tools/fotogramas.py <id> --t 2.0:4.0 [--paso 0.25] [--recorte x1,y1,x2,y2] [--rejilla 10] [--cajas] [--cols 4]
                               [--salida evidencia/<id>/auditor/tira.jpg]
-  --t  instantes: «2.0:4.0» (rango) o «2.0,2.5,3.1» (lista).   --recorte  en fracciones 0-1 del encuadre (zoom a una zona).
-La rejilla y las cajas son ayudas de lectura; la imagen que cuenta es el fotograma.
+  --t  instants: "2.0:4.0" (range) or "2.0,2.5,3.1" (list).   --recorte  as 0-1 fractions of the frame (zoom into an area).
+The grid and the boxes are reading aids; the image that counts is the frame.
 """
 import argparse, json, os, subprocess, sys, tempfile
 
@@ -39,10 +39,10 @@ def main():
     ap.add_argument("--t", required=True)
     ap.add_argument("--paso", type=float, default=0.25)
     ap.add_argument("--recorte")
-    ap.add_argument("--rejilla", type=int, default=10, help="paso de la rejilla en %% (0 = sin rejilla)")
+    ap.add_argument("--rejilla", type=int, default=10, help="grid step in %% (0 = no grid)")
     ap.add_argument("--cajas", action="store_true")
     ap.add_argument("--cols", type=int, default=4)
-    ap.add_argument("--ancho", type=int, default=300, help="ancho de cada celda en px")
+    ap.add_argument("--ancho", type=int, default=300, help="width of each cell in px")
     ap.add_argument("--salida")
     a = ap.parse_args()
     from PIL import Image, ImageDraw
@@ -52,7 +52,7 @@ def main():
     if a.cajas:
         pj = ev(a.id, "medidas", "personas.json")
         if not os.path.exists(pj):
-            sys.exit("No hay medidas/personas.json: ejecuta  python3 tools/medir_personas.py " + a.id)
+            sys.exit("No medidas/personas.json: run  python3 tools/medir_personas.py " + a.id)
         for fr in json.load(open(pj))["muestras"]:
             cajas[fr["t"]] = fr["dets"]
     rc = [float(v) for v in a.recorte.split(",")] if a.recorte else [0, 0, 1, 1]
@@ -60,12 +60,12 @@ def main():
     with tempfile.TemporaryDirectory() as td:
         for i, t in enumerate(ts):
             p = os.path.join(td, f"{i}.png")
-            for tt in (t, t - 0.04, t - 0.08):  # el último instante puede no tener fotograma: se retrocede un poco
+            for tt in (t, t - 0.04, t - 0.08):  # the last instant may have no frame: step back a little
                 subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(tt, 0):.3f}", "-i", meta["source"], "-frames:v", "1", p, "-y"], check=False)
                 if os.path.exists(p):
                     break
             else:
-                print(f"AVISO: no hay fotograma en t={t:g}s (fuera de la duración); se omite", file=sys.stderr)
+                print(f"AVISO: no frame at t={t:g}s (beyond the duration); skipped", file=sys.stderr)
                 continue
             im = Image.open(p).convert("RGB")
             W, H = im.size
@@ -106,7 +106,7 @@ def main():
     out = a.salida or ev(a.id, "auditor", "tira.jpg")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     sheet.save(out, quality=90)
-    print(f"OK {out}  ({len(tiles)} fotogramas, {cols}x{rows}; * = caja recortada por el borde)")
+    print(f"OK {out}  ({len(tiles)} frames, {cols}x{rows}; * = box clipped by the edge)")
 
 
 if __name__ == "__main__":

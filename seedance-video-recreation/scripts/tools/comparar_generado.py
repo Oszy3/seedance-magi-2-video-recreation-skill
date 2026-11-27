@@ -1,5 +1,5 @@
-"""Hoja lado a lado de un video generado y su original (6 instantes), para ver diferencias de escala, encuadre y prendas.
-Uso: py tools/comparar_generado.py <generado.mp4> <original.mp4> [salida_dir]"""
+"""Side-by-side contact sheets of a generated video and its original (6 instants), to spot differences in scale, framing and garments.
+Usage: py tools/comparar_generado.py <generated.mp4> <original.mp4> [output_dir]"""
 import subprocess, sys, tempfile
 from pathlib import Path
 
@@ -26,4 +26,4 @@ if __name__ == "__main__":
     sal.mkdir(parents=True, exist_ok=True)
     hoja(orig, sal / "hoja-original.png")
     hoja(gen, sal / "hoja-generado.png")
-    print(f"Hojas en {sal}: hoja-original.png y hoja-generado.png (mismos instantes relativos)")
+    print(f"Sheets in {sal}: hoja-original.png and hoja-generado.png (same relative instants)")

@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Orquestación del ciclo generar → validar → auditar → corregir → sellar (sin IA; solo bookkeeping fiable).
+"""Orchestration of the generate -> validate -> audit -> correct -> seal cycle (no AI; only reliable bookkeeping).
 
-Subcomandos (todos: python3 tools/ciclo.py <cmd> <id> ...):
-  snapshot <id>                guarda la versión actual del bloque del prompt (versiones/vN.md + sha) y ejecuta el lint
-  brief <id> <n>               genera los ENCARGOS del auditor: fase A ciega (encargo-<n>a.txt, sin prompt) y fase B (encargo-<n>.txt) + afirmaciones-<n>.md
-  consolidar <id> <n>          fusiona lint + informe del auditor (auditor/informe-<n>.md) en correcciones-<n>.md; acumula observaciones.md
-  sello <id> <n>               sella la versión aprobada SOLO si el informe aprobó EXACTAMENTE este texto (sha) y el lint no tiene errores
-  verificar <id>               comprueba antes de entregar que el prompt actual es el sellado
-  autorizar-edicion <id> "m"   registra una edición pedida por el usuario DESPUÉS de la aprobación (queda marcada como NO re-auditada)
-  sello-legado <id> <n> "nota"  sella un prompt aprobado antes de existir el control de sha (marcado como legado)\n  registrar <id> <fase> <s>    añade una fila a metricas/ciclos.csv
-  medir <id>                   medición objetiva de personas (detector) + trayectorias automáticas orientativas → evidencia/<id>/medidas/
-  comparar <id> <n>            compara el registro visual del generador con el del auditor (a ciegas) y con las medidas
-  hash <id|ruta.md>            muestra el sha256 del bloque del prompt
-  cola [agregar|iniciar|terminar|entregar|fallo <id> [429]|reanudar|estado] [ids]  cola: 1 video activo; con 3 listos se espera a que se pida el último; un 429 detiene todo
-  importar <id> <n> <salida>   extrae el informe final de un subagente (archivo .output) a auditor/informe-<n>.md
+Subcommands (all: python3 tools/ciclo.py <cmd> <id> ...):
+  snapshot <id>                saves the current version of the prompt block (versiones/vN.md + sha) and runs the lint
+  brief <id> <n>               generates the auditor BRIEFS: blind phase A (encargo-<n>a.txt, without the prompt) and phase B (encargo-<n>.txt) + afirmaciones-<n>.md
+  consolidar <id> <n>          merges lint + auditor report (auditor/informe-<n>.md) into correcciones-<n>.md; accumulates observaciones.md
+  sello <id> <n>               seals the approved version ONLY if the report approved EXACTLY this text (sha) and the lint has no errors
+  verificar <id>               checks before delivery that the current prompt is the sealed one
+  autorizar-edicion <id> "m"   records an edit requested by the user AFTER approval (marked as NOT re-audited)
+  sello-legado <id> <n> "note"  seals a prompt approved before the sha check existed (marked as legacy)
+  registrar <id> <phase> <s>   appends a row to metricas/ciclos.csv
+  medir <id>                   objective measurement of people (detector) + indicative automatic trajectories -> evidencia/<id>/medidas/
+  comparar <id> <n>            compares the generator's visual record with the auditor's (blind) and with the measurements
+  hash <id|path.md>            prints the sha256 of the prompt block
+  cola [agregar|iniciar|terminar|entregar|fallo <id> [429]|reanudar|estado] [ids]  queue: 1 active video; with 3 ready, waits until the last one is requested; a 429 stops everything
+  importar <id> <n> <output>   extracts a subagent's final report (.output file) into auditor/informe-<n>.md
 """
 import sys, os, re, json, hashlib, difflib, datetime, subprocess, glob
 
@@ -59,7 +60,7 @@ def cmd_snapshot(pid):
     vs = versions(pid)
     for v in vs:
         if read(ev(pid, "versiones", f"v{v}.sha")).strip() == h:
-            print(f"Sin cambios: igual que v{v} (sha {h[:12]})")
+            print(f"No changes: same as v{v} (sha {h[:12]})")
             n = v
             break
     else:
@@ -67,17 +68,17 @@ def cmd_snapshot(pid):
         previo = read(ev(pid, "versiones", f"v{vs[-1]}.md")) if vs else ""
         open(ev(pid, "versiones", f"v{n}.md"), "w").write(b + "\n")
         open(ev(pid, "versiones", f"v{n}.sha"), "w").write(h + "\n")
-        print(f"Guardada v{n} (sha {h[:12]})")
+        print(f"Saved v{n} (sha {h[:12]})")
         if previo:
             cambios = HF.diff(previo, b)
-            print(f"CAMBIOS contra v{vs[-1]} (revisa que sea justo lo que querías cambiar):")
-            print("\n".join(cambios) or "  (solo cabecera o espacios)")
+            print(f"CHANGES against v{vs[-1]} (check that this is exactly what you meant to change):")
+            print("\n".join(cambios) or "  (header or whitespace only)")
     res = LP.lint(pid, root=ROOT) + HF.revisar(pid, b)
     errs = [r for r in res if r[1] == "ERROR"]
     out = "\n".join(f"{c} · {l} · {m}" for c, l, m in res)
     open(ev(pid, f"lint-v{n}.txt"), "w").write(out + "\n")
-    print(out or "Lint limpio")
-    print(f"LINT: {len(errs)} errores, {len(res)-len(errs)} avisos")
+    print(out or "Lint clean")
+    print(f"LINT: {len(errs)} errors, {len(res)-len(errs)} warnings")
     sys.exit(1 if errs else 0)
 
 
@@ -92,20 +93,20 @@ def cam_note(pid):
     t = read(ev(pid, "camera.txt"))
     cs = [float(m[1]) for m in re.finditer(r"\s(\d\.\d\d)\s*$", t, re.M)]
     if cs and sum(cs) / len(cs) < 0.45:
-        return "camera.txt tiene confianza media baja: mide la cámara tú con un objeto fijo (no te fíes de la tabla)."
+        return "camera.txt has low average confidence: measure the camera yourself with a fixed object (do not trust the table)."
     return ""
 
 
 MODE_TXT = {
-    "COMPLETA": ("Observa el video SIN leer aún el prompt y haz tus notas independientes (tiempos, lados, manos, cámara, audio) antes de comparar. "
-                 "Mide la cámara con un objeto fijo."),
-    "DELTA": ("Modo DELTA: (1) observa el video para TODO lo que cambió (ver CAMBIOS), para todo lo que el usuario corrigió (ver SOLICITUD) y para los "
-              "elementos marcados NO VERIFICABLE o 'solo generador' en observaciones.md; (2) de observaciones.md reutiliza solo lo marcado como "
-              "verificado por un auditor con evidencia, pero REVERIFICA con fotogramas propios al menos 3 afirmaciones elegidas por ti (distintas de "
-              "las cambiadas) y TODAS las que contradigan lo que ves; si una reverificación falla, NO pases a COMPLETA: repórtalo como hallazgo, detente y el agente principal decide; (3) pasada completa del prompt "
-              "contra tus observaciones. Los recortes de rondas anteriores (auditor/…) solo valen tras comprobarlos con la imagen."),
-    "PUNTUAL": ("Modo PUNTUAL: observa el video SOLO en los tramos y afirmaciones que el agente principal indica en su encargo (y las que contradigan lo que "
-                "veas en esos tramos); mide con fotogramas propios; lo demás queda fuera de alcance, sin marcarlo como fallo."),
+    "COMPLETA": ("Observe the video WITHOUT reading the prompt yet and make your independent notes (times, sides, hands, camera, audio) before comparing. "
+                 "Measure the camera with a fixed object."),
+    "DELTA": ("DELTA mode: (1) observe the video for EVERYTHING that changed (see CAMBIOS), for everything the user corrected (see SOLICITUD) and for the "
+              "items marked NO VERIFICABLE or 'generator only' in observaciones.md; (2) from observaciones.md reuse only what is marked as "
+              "verified by an auditor with evidence, but RE-VERIFY with your own frames at least 3 claims of your choosing (different from "
+              "the changed ones) and ALL those that contradict what you see; if a re-verification fails, do NOT switch to COMPLETA: report it as a finding, stop, and the main agent decides; (3) full pass of the prompt "
+              "against your observations. Crops from earlier rounds (auditor/...) are only valid after checking them against the image."),
+    "PUNTUAL": ("PUNTUAL mode: observe the video ONLY in the stretches and claims the main agent indicates in its brief (and those that contradict what you "
+                "see in those stretches); measure with your own frames; everything else is out of scope, without marking it as a failure."),
 }
 
 
@@ -119,8 +120,8 @@ def timeline_windows(block):
 
 
 def ventanas_fase_a(pid, block, mode, la):
-    """Ventanas (t0,t1) que el auditor debe observar a ciegas. COMPLETA: todas. DELTA: las cambiadas desde la última versión
-    auditada + las que contienen afirmaciones críticas de profundidad/entrada-salida que no tienen medición previa del auditor."""
+    """Windows (t0,t1) the auditor must observe blind. COMPLETA: all of them. DELTA: those changed since the last audited
+    version + those holding critical depth/entry-exit claims that have no previous measurement by the auditor."""
     wins = timeline_windows(block)
     if mode == "COMPLETA" or not la:
         return [(a, b) for a, b, _ in wins], []
@@ -137,7 +138,7 @@ def ventanas_fase_a(pid, block, mode, la):
     obs, reus = [], []
     for a_, b_, t_ in wins:
         crit_esp = any(it["ventana"] == (a_, b_) and any(c in it["categorias"] for c in ("PROFUNDIDAD", "ENTRADA_SALIDA")) for it in items)
-        # un cambio de redacción que no toca movimiento/orientación/cámara/entradas no exige re-observar a ciegas (auditoría puntual)
+        # a wording change that does not touch movement/orientation/camera/entries does not require blind re-observation (spot audit)
         nuevos_esp = any(it["ventana"] == (a_, b_) and it["texto"] not in antes and set(it["categorias"]) & ESPACIALES for it in items)
         cambiada = (a_, b_) not in old or (old.get((a_, b_)) != t_ and nuevos_esp)
         cubierta = any(e0 <= a_ + 0.3 and b_ - 0.3 <= e1 for (e0, e1) in medidas_prev)
@@ -148,56 +149,56 @@ def ventanas_fase_a(pid, block, mode, la):
     return obs, reus
 
 
-FASE_A = """FASE A — OBSERVACIÓN CIEGA (todavía NO leas el prompt)
+FASE_A = """FASE A - BLIND OBSERVATION (do NOT read the prompt yet)
 VIDEO: {video}
 EVIDENCIA: {evd}/ (sheets/, frames/, scenes.txt, camera.txt, transcript.txt, pitch.txt{medidas})
 ITERACIÓN: {n}   MODO: {mode}
-HERRAMIENTAS (usa las que necesites; el código mide, tú interpretas con sus indicios):
+TOOLS (use the ones you need; the code measures, you interpret with its indicators):
   python3 tools/fotogramas.py {pid} --t 2.0:4.0 --paso 0.25 [--recorte x1,y1,x2,y2] [--cajas] --salida {aud}/tira-X.jpg
-        → fotogramas a resolución completa con rejilla en % del encuadre (lee posiciones, no las estimes a ojo) y cajas de personas.
-  python3 tools/medir_personas.py {pid}                       (si no existe ya medidas/personas.json)
-  python3 tools/trayectoria.py {pid} --pista pN --t0 A --t1 B [--camara-estatica | --ref referencias.json:nombre] --auditor {n}
-        → reglas de decisión: lateral / profundidad / indicios / confianza (guarda TA# en auditor/trayectorias-{n}.jsonl). Descarta cajas
-          recortadas por el borde. Para una referencia fija a otra profundidad añade --horizonte Y (y del horizonte, 0-1).
-PROHIBIDO en esta fase: abrir prompts/, afirmaciones-*, analisis.md, solicitud.md, correcciones-*, informes anteriores,
-observaciones*.md, registro-visual.json y medidas/trayectorias.jsonl (son del generador). Sí puedes usar medidas/personas.json y
-medidas/auto-trayectorias.md (los produce el código a partir del video). Solo cuentas con el video y la evidencia objetiva. En DELTA puedes releer tu propio auditor/registro-*.json
-(son mediciones tuyas, no el análisis del generador) y reutilizar las entradas con medición y confianza media/alta de ventanas
-sin cambios.
-VENTANAS A OBSERVAR (tiempos; no se te dice qué ocurre en ellas):
+        -> full-resolution frames with a % grid over the frame (read positions, do not eyeball them) and person boxes.
+  python3 tools/medir_personas.py {pid}                       (if medidas/personas.json does not exist yet)
+  python3 tools/trayectoria.py {pid} --pista pN --t0 A --t1 B [--camara-estatica | --ref referencias.json:name] --auditor {n}
+        -> decision rules: lateral / depth / indicators / confidence (saves TA# in auditor/trayectorias-{n}.jsonl). Discards boxes
+          cut off by the edge. For a fixed reference at a different depth add --horizonte Y (y of the horizon, 0-1).
+FORBIDDEN in this phase: opening prompts/, afirmaciones-*, analisis.md, solicitud.md, correcciones-*, earlier reports,
+observaciones*.md, registro-visual.json and medidas/trayectorias.jsonl (they belong to the generator). You MAY use medidas/personas.json and
+medidas/auto-trayectorias.md (the code produces them from the video). You only have the video and the objective evidence. In DELTA you may re-read your own auditor/registro-*.json
+(they are your measurements, not the generator's analysis) and reuse the entries with measurement and medium/high confidence for windows
+without changes.
+WINDOWS TO OBSERVE (times; you are not told what happens in them):
 {ventanas}
 {reutilizadas}
-PARA CADA VENTANA identifica TÚ qué sujetos, objetos y movimientos de cámara son relevantes y registra una entrada por acción
-importante (plantilla: python3 tools/registro.py plantilla). Reglas de observación:
- 1. Separa HECHO (lo que se ve: posición inicial/final en el encuadre con la rejilla, desplazamiento en el encuadre, orientación de
-    rostro/torso/extremidades) de INTERPRETACION (lectura probable), INFERENCIA_ESPACIAL (dirección respecto a la cámara) y AMBIGUO.
- 2. Desplazamiento de personas/objetos: analiza por separado (a) desplazamiento en el encuadre, (b) orientación del cuerpo, (c) cambio
-    de tamaño aparente, (d) posición de los pies y del suelo, (e) distancia al fondo/objetos fijos, (f) movimiento de cámara
-    (camera.txt + un objeto fijo), (g) posiciones inicial, intermedia(s) y final. La orientación del cuerpo y «parece que viene hacia
-    mí» NO son indicios de trayectoria.
- 3. Una dirección categórica respecto a la cámara (acerca/aleja/lateral) exige ≥2 indicios distintos y, si hay desplazamiento, una
-    medición de trayectoria.py (TA#). Si no hay evidencia suficiente: profundidad «indeterminada», nivel AMBIGUO y di qué falta.
- 4. Mira al menos inicio, mitad y final de cada acción; añade fotogramas intermedios (cada 0.1-0.2 s) si hay ambigüedad. Si la cámara
-    se mueve, no confundas su movimiento con el del sujeto (compensa con camera.txt o con una referencia fija a profundidad similar).
- 5. Verifica izquierda/derecha del ENCUADRE en la imagen, no por deducción.
- 6. ESCENA GLOBAL (R124; lo que hasta ahora no se auditaba y el usuario encontraba en el video generado). ANTES de las ventanas, y en una
-    sección «ESCENA GLOBAL» de auditor/observaciones-ciegas-{n}.md, anota: (a) posición FÍSICA de la cámara (pegada a qué mueble o persona,
-    altura, ángulo, qué queda casi sobre el lente), (b) plano cenital en ASCII, (c) cuántas unidades hay de cada objeto, (d) para cada acción
-    física: ¿accidente, deliberada o reacción? y ¿quién la causa?, (e) qué ya está en movimiento en el primer fotograma y a qué ritmo.
-PRESUPUESTO TOTAL DE LA AUDITORÍA (fases A+B): máx. {calls} llamadas a herramientas y {imgs} imágenes/tiras; la fase A gasta como mucho la mitad (recorta a la zona útil, --ancho 300, paso >=0.25 s; mira primero lo que ya exista en {aud}/ y en sheets/). Reutiliza mediciones previas. Si llegas al límite: DETENTE, marca lo pendiente NO_AUDITADA y repórtalo (ver LÍMITES en la fase B).
-SALIDA FASE A: {aud}/registro-{n}.json (valida con: python3 tools/registro.py validar {pid} --auditor {n}) y
-{aud}/observaciones-ciegas-{n}.md (línea de tiempo breve: expresiones con intensidad 0-4, miradas, audio, cámara). Responde SOLO
-«FASE A LISTA: <n entradas>». Después recibirás la fase B; hasta entonces no leas el prompt.
+FOR EACH WINDOW identify YOURSELF which subjects, objects and camera movements are relevant and record one entry per important
+action (template: python3 tools/registro.py plantilla). Observation rules:
+ 1. Separate HECHO (what is seen: start/end position in the frame using the grid, displacement in the frame, orientation of
+    face/torso/limbs) from INTERPRETACION (probable reading), INFERENCIA_ESPACIAL (direction relative to the camera) and AMBIGUO.
+ 2. Displacement of people/objects: analyze separately (a) displacement in the frame, (b) body orientation, (c) change
+    of apparent size, (d) position of the feet and the floor, (e) distance to the background/fixed objects, (f) camera movement
+    (camera.txt + a fixed object), (g) start, intermediate and end positions. Body orientation and "looks like it is coming toward
+    me" are NOT trajectory indicators.
+ 3. A categorical direction relative to the camera (approaching/receding/lateral) requires >=2 distinct indicators and, if there is displacement, a
+    trajectory measurement from trayectoria.py (TA#). If there is not enough evidence: depth "indeterminada", level AMBIGUO, and say what is missing.
+ 4. Look at least at the start, middle and end of each action; add intermediate frames (every 0.1-0.2 s) if there is ambiguity. If the camera
+    moves, do not confuse its movement with the subject's (compensate with camera.txt or with a fixed reference at a similar depth).
+ 5. Verify left/right of the FRAME in the image, not by deduction.
+ 6. ESCENA GLOBAL (R124; what used not to be audited and the user kept finding in the generated video). BEFORE the windows, and in a
+    section "ESCENA GLOBAL" of auditor/observaciones-ciegas-{n}.md, note: (a) PHYSICAL position of the camera (attached to which piece of furniture or person,
+    height, angle, what sits almost on the lens), (b) overhead ASCII plan, (c) how many units there are of each object, (d) for each physical
+    action: accident, deliberate or reaction? and who causes it?, (e) what is already moving in the first frame and at what pace.
+TOTAL AUDIT BUDGET (phases A+B): max. {calls} tool calls and {imgs} images/strips; phase A spends at most half (crop to the useful area, --ancho 300, step >=0.25 s; first look at what already exists in {aud}/ and in sheets/). Reuse earlier measurements. If you reach the limit: STOP, mark what is pending NO_AUDITADA and report it (see LIMITS in phase B).
+PHASE A OUTPUT: {aud}/registro-{n}.json (validate with: python3 tools/registro.py validar {pid} --auditor {n}) and
+{aud}/observaciones-ciegas-{n}.md (short timeline: expressions with intensity 0-4, gazes, audio, camera). Reply ONLY
+"FASE A LISTA: <n entries>". You will then receive phase B; until then do not read the prompt.
 """
 
 MODE_B = {
-    "COMPLETA": ("Con tu registro ciego terminado, lee SOLICITUD, REGLAS y PROMPT y audita. En modo COMPLETA el resto de la observación "
-                 "(expresiones, miradas, manos, cámara, audio) ya lo hiciste en la fase A."),
-    "DELTA": ("Modo DELTA: de observaciones.md reutiliza solo lo marcado como verificado, pero REVERIFICA con fotogramas propios al menos "
-              "3 afirmaciones elegidas por ti (distintas de las cambiadas) y TODAS las que contradigan lo que ves; si una falla, NO amplíes a COMPLETA: repórtalo y detente. "
-              "Lo espacial crítico NO se reutiliza sin medición (ver fase A)."),
-    "PUNTUAL": ("Modo PUNTUAL: con tu registro ciego de los tramos indicados, lee SOLICITUD, REGLAS y PROMPT y audita SOLO las afirmaciones del alcance "
-                "que fija el agente principal; lo demás va como fuera de alcance (no NO_AUDITADA crítica). Lo espacial se mide, no se reutiliza."),
+    "COMPLETA": ("With your blind record finished, read SOLICITUD, REGLAS and PROMPT and audit. In COMPLETA mode the rest of the observation "
+                 "(expressions, gazes, hands, camera, audio) you already did in phase A."),
+    "DELTA": ("DELTA mode: from observaciones.md reuse only what is marked as verified, but RE-VERIFY with your own frames at least "
+              "3 claims of your choosing (different from the changed ones) and ALL those that contradict what you see; if one fails, do NOT widen to COMPLETA: report it and stop. "
+              "Critical spatial claims are NOT reused without a measurement (see phase A)."),
+    "PUNTUAL": ("PUNTUAL mode: with your blind record of the indicated stretches, read SOLICITUD, REGLAS and PROMPT and audit ONLY the claims in the scope "
+                "set by the main agent; everything else goes as out of scope (not a critical NO_AUDITADA). Spatial claims are measured, not reused."),
 }
 
 
@@ -212,19 +213,19 @@ def max_iter(pid):
     return MAX_ITER_LOTE.get(pid.split("-")[0], MAX_ITER) + EXTRA_ITER.get(pid, 0)
 
 
-PRESUPUESTO = {  # (llamadas a herramientas, imágenes) POR AUDITORÍA completa (fase A + fase B); se declara en el encargo y se comprueba en consolidar/sello
-    # R102 (4-nov): auditor Opus por defecto → COMPLETA 45/12 (R98 la había subido a 55/16 para Fable; consumo)
+PRESUPUESTO = {  # (tool calls, images) PER full audit (phase A + phase B); declared in the brief and checked in consolidar/sello
+    # Opus auditor by default -> COMPLETA 45/12 (cost control)
     "COMPLETA": (45, 12), "DELTA": (25, 8), "PUNTUAL": (12, 4)}
-MAX_VENTANAS_DELTA = int(os.environ.get("CICLO_MAX_VENTANAS", 3))   # ventanas que una auditoría DELTA puede re-observar a ciegas; las demás quedan NO_AUDITADA (no se amplía sola)
-MAX_AFIRM_PUNTUAL = int(os.environ.get("CICLO_MAX_AFIRM", 10))   # afirmaciones críticas que una auditoría DELTA/puntual puede revisar; el resto queda NO_AUDITADA
+MAX_VENTANAS_DELTA = int(os.environ.get("CICLO_MAX_VENTANAS", 3))   # windows a DELTA audit may re-observe blind; the rest stay NO_AUDITADA (it does not widen itself)
+MAX_AFIRM_PUNTUAL = int(os.environ.get("CICLO_MAX_AFIRM", 10))   # critical claims a DELTA/spot audit may review; the rest stay NO_AUDITADA
 COLA_MAX = int(_cfg.audit("max_parallel"))  # videos audited at the same time (project.json; 1-2 on a Pro plan)
 LISTOS_MAX = 3           # prompts ready but not yet delivered before the queue waits for the user (keeps usage in check)
 EVID_RX = re.compile(r"\bTA?\d+\b|\bR\d+\b|\b\d+(?:\.\d+)?\s*s\b|fotogramas?|\bframes?\b|\bt=|\btiras?[-\s]?[A-Za-z][\w-]*\b|\bsheet_\d", re.I)
 
 
 def estados_previos(pid, la, n):
-    """{texto de la afirmación: (estado, evidencia)} tomado del informe MÁS RECIENTE que tuvo fila para esa afirmación, siempre que el texto sea idéntico
-    en todas las versiones desde la que ese informe auditó (por su sha) hasta la última auditada v{la}: encadena auditorías puntuales sin perder lo ya verificado."""
+    """{claim text: (status, evidence)} taken from the MOST RECENT report that had a row for that claim, provided the text is identical
+    in all versions from the one that report audited (by its sha) up to the last audited v{la}: chains spot audits without losing what was already verified."""
     shas = {x: read(ev(pid, "versiones", f"v{x}.sha")).strip() for x in versions(pid)}
     sha2v = {v: k for k, v in shas.items()}
     out = {}
@@ -246,13 +247,13 @@ def estados_previos(pid, la, n):
 
 
 def evidencia_suficiente(estado, resto, categorias):
-    """Una afirmación crítica solo se hereda si el auditor la dio RESPALDADA con evidencia concreta (la profundidad exige medición TA#/T#)."""
+    """A critical claim is only inherited if the auditor marked it RESPALDADA with concrete evidence (depth requires a TA#/T# measurement)."""
     if estado != "RESPALDADA" or len(resto) < 20 or not EVID_RX.search(resto):
         return False
     return "PROFUNDIDAD" not in categorias or bool(re.search(r"\bTA?\d+\b", resto))
 
 
-# ---- cola de trabajo (máx. COLA_MAX videos activos; el primer 429 detiene los lanzamientos y no se relanza solo)
+# ---- work queue (max COLA_MAX active videos; the first 429 stops launches and does not restart by itself)
 def _cola_f():
     return ev("_cola.json")
 
@@ -272,22 +273,22 @@ def _cola_guardar(c):
 
 
 def _cola_puede_empezar(c, pid):
-    """Mensaje de rechazo o None. Orden del usuario: un video a la vez; con LISTOS_MAX listos sin entregar se espera a que pida el último listo."""
+    """Rejection message or None. One video at a time; with LISTOS_MAX ready-but-undelivered videos, it waits until the user asks for the last ready one."""
     if c["detenida"]:
-        return (f"COLA DETENIDA por 429 ({c['detenida']['id']}, {c['detenida']['fecha']}): no se lanzan tareas nuevas ni se relanzan las fallidas. "
-                "Informa al usuario (ciclo.py cola estado); solo él autoriza  ciclo.py cola reanudar.")
+        return (f"QUEUE STOPPED by 429 ({c['detenida']['id']}, {c['detenida']['fecha']}): no new tasks are launched and failed ones are not retried. "
+                "Tell the user (ciclo.py cola estado); only the user authorizes  ciclo.py cola reanudar.")
     if pid in c["activos"] or pid in c["listos"]:
         return None
     if c["espera_ultimo"]:
-        return (f"EN ESPERA: hay {LISTOS_MAX} videos listos sin entregar ({', '.join(c['listos'])}). No se empieza {pid} hasta que el usuario pida el último "
-                f"listo ({c['espera_ultimo']}); entonces  ciclo.py cola entregar {c['espera_ultimo']}.")
+        return (f"WAITING: there are {LISTOS_MAX} ready videos not yet delivered ({', '.join(c['listos'])}). {pid} is not started until the user asks for the last "
+                f"ready one ({c['espera_ultimo']}); then  ciclo.py cola entregar {c['espera_ultimo']}.")
     if len(c["activos"]) >= COLA_MAX:
-        return f"COLA LLENA: se trabaja de un video a la vez y ya está activo {', '.join(c['activos'])}. Termínalo (ciclo.py cola terminar <id>) antes de empezar {pid}."
+        return f"QUEUE FULL: one video is worked at a time and {', '.join(c['activos'])} is already active. Finish it (ciclo.py cola terminar <id>) before starting {pid}."
     return None
 
 
 def cola_guardia(pid):
-    """Se llama desde brief: aplica las reglas de la cola y registra el video como activo si es nuevo."""
+    """Called from brief: applies the queue rules and registers the video as active if it is new."""
     c = _cola()
     msg = _cola_puede_empezar(c, pid)
     if msg:
@@ -313,14 +314,14 @@ def cmd_cola(a):
             if i not in c["activos"] and i not in c["listos"]:
                 c["activos"].append(i)
             c["pendientes"] = [x for x in c["pendientes"] if x != i]
-    elif sub == "terminar":  # el prompt queda LISTO (sellado o NO APROBADO) esperando a que el usuario lo pida
+    elif sub == "terminar":  # the prompt becomes READY (sealed or NO APROBADO), waiting for the user to ask for it
         for i in ids:
             c["activos"] = [x for x in c["activos"] if x != i]
             if i not in c["listos"] and i not in c["terminados"]:
                 c["listos"].append(i)
             if len(c["listos"]) >= LISTOS_MAX and not c["espera_ultimo"]:
                 c["espera_ultimo"] = c["listos"][-1]
-    elif sub == "entregar":  # el usuario pidió este video; si era el último listo en espera, se puede seguir con los siguientes
+    elif sub == "entregar":  # the user asked for this video; if it was the last ready one being waited on, the next ones can proceed
         for i in ids:
             c["listos"] = [x for x in c["listos"] if x != i]
             if i not in c["terminados"]:
@@ -333,65 +334,65 @@ def cmd_cola(a):
         c["fallidos"][i] = causa
         if causa == "429" and not c["detenida"]:
             c["detenida"] = {"id": i, "fecha": datetime.datetime.now().isoformat(timespec="seconds")}
-    elif sub == "reanudar":  # solo si el usuario lo autoriza
+    elif sub == "reanudar":  # only if the user authorizes it
         c["detenida"] = None
     elif sub != "estado":
-        sys.exit("uso: ciclo.py cola [agregar|iniciar|terminar|entregar|fallo <id> [429]|reanudar|estado] [ids…]")
+        sys.exit("usage: ciclo.py cola [agregar|iniciar|terminar|entregar|fallo <id> [429]|reanudar|estado] [ids...]")
     _cola_guardar(c)
-    print(f"ACTIVO ({len(c['activos'])}/{COLA_MAX}): {c['activos']}\nLISTOS sin entregar ({len(c['listos'])}/{LISTOS_MAX}): {c['listos']}"
-          f"{'  → EN ESPERA hasta que el usuario pida ' + c['espera_ultimo'] if c['espera_ultimo'] else ''}\nENTREGADOS: {c['terminados']}\n"
-          f"FALLIDOS: {c['fallidos']}\nPENDIENTES: {c['pendientes']}\nDETENIDA POR 429: {c['detenida'] or 'no'}")
+    print(f"ACTIVE ({len(c['activos'])}/{COLA_MAX}): {c['activos']}\nREADY, not delivered ({len(c['listos'])}/{LISTOS_MAX}): {c['listos']}"
+          f"{'  -> WAITING until the user asks for ' + c['espera_ultimo'] if c['espera_ultimo'] else ''}\nDELIVERED: {c['terminados']}\n"
+          f"FAILED: {c['fallidos']}\nPENDING: {c['pendientes']}\nSTOPPED BY 429: {c['detenida'] or 'no'}")
 
 
 def cmd_brief(pid, n):
     n = int(n)
     if n > max_iter(pid) and not os.environ.get("CICLO_FORZAR"):
-        sys.exit(f"LÍMITE: la iteración {n} supera el máximo ({max_iter(pid)} auditorías, R47/R147). No se audita más: "
-                 "entrega el último prompt como NO APROBADO con los puntos pendientes del último informe, o pregunta al usuario.")
+        sys.exit(f"LIMIT: iteration {n} exceeds the maximum ({max_iter(pid)} audits, R47/R147). No more auditing: "
+                 "deliver the last prompt as NO APROBADO with the pending points from the last report, or ask the user.")
     cola_guardia(pid)
     b = block_of(pid)
     h = sha(b)
     meta = json.loads(read(ev(pid, "meta.json"), "{}") or "{}")
     prev = sorted(glob.glob(ev(pid, "auditor", "informe-*.md")) + glob.glob(ev(pid, "informe-*.md")))
-    mode = os.environ.get("CICLO_MODO", "").upper() or ("COMPLETA" if not prev or n == 1 else "DELTA")  # CICLO_MODO=COMPLETA: auditoría completa pedida por el usuario en una iteración >1
+    mode = os.environ.get("CICLO_MODO", "").upper() or ("COMPLETA" if not prev or n == 1 else "DELTA")  # CICLO_MODO=COMPLETA: full audit requested by the user in an iteration >1
     if mode not in ("COMPLETA", "DELTA", "PUNTUAL"):
-        sys.exit(f"CICLO_MODO «{mode}» no válido (COMPLETA, DELTA o PUNTUAL)")
+        sys.exit(f"CICLO_MODO \"{mode}\" is not valid (COMPLETA, DELTA or PUNTUAL)")
     la = last_audited(pid)
     diff = ""
     if la:
         old = read(ev(pid, "versiones", f"v{la}.md")).splitlines()
-        d = list(difflib.unified_diff(old, b.splitlines(), f"v{la} (última auditada)", "actual", lineterm="", n=0))
+        d = list(difflib.unified_diff(old, b.splitlines(), f"v{la} (last audited)", "current", lineterm="", n=0))
         diff = "\n".join(d[:150])
     lint = [f"{c} · {l} · {m}" for c, l, m in LP.lint(pid, root=ROOT) if l == "AVISO"]
     rg = sorted(glob.glob(ev(pid, "versiones", "reglas-*.md")), key=os.path.getmtime)
     rules_diff = ""
     if rg:
-        d = [l for l in difflib.unified_diff(read(rg[-1]).splitlines(), read(P("reglas-vigentes.md")).splitlines(), "reglas auditadas", "reglas actuales", lineterm="", n=0)
+        d = [l for l in difflib.unified_diff(read(rg[-1]).splitlines(), read(P("reglas-vigentes.md")).splitlines(), "audited rules", "current rules", lineterm="", n=0)
              if l.startswith(("+", "-")) and not l.startswith(("+++", "---"))]
         if d:
-            rules_diff = ("REGLAS_NUEVAS_O_CAMBIADAS desde tu última auditoría (verifica CADA UNA contra TODO el prompt, no solo contra lo cambiado):\n" + "\n".join(d[:40]))
-    # ---- afirmaciones verificables (lista de control) y ventanas de la fase A
+            rules_diff = ("REGLAS_NUEVAS_O_CAMBIADAS since your last audit (verify EACH ONE against the WHOLE prompt, not only against what changed):\n" + "\n".join(d[:40]))
+    # ---- verifiable claims (checklist) and phase A windows
     items = AF.extraer(b)
     antes, hered_sin_tabla, no_hered = set(), 0, 0
-    if mode == "DELTA" and la:  # auditoría PUNTUAL: se hereda solo lo que el informe anterior dio RESPALDADA con evidencia concreta
+    if mode == "DELTA" and la:  # PUNTUAL audit: only what the previous report marked RESPALDADA with concrete evidence is inherited
         antes = {it["texto"] for it in AF.extraer(read(ev(pid, "versiones", f"v{la}.md")))}
         prev_est = estados_previos(pid, la, n)
         for it in items:
             if it["texto"] not in antes:
                 continue
             if not it["critica"]:
-                it["critica"], it["heredada"] = False, True  # no crítica: no cambia la escena; consta como heredada sin tabla
+                it["critica"], it["heredada"] = False, True  # not critical: does not change the scene; recorded as inherited without a table
                 hered_sin_tabla += 1
             elif it["texto"] in prev_est and evidencia_suficiente(*prev_est[it["texto"]], it["categorias"]):
                 it["critica"], it["heredada"] = False, True
             else:
-                it["sin_evidencia_previa"] = True  # texto sin cambios, pero sin evidencia suficiente: NO se da por cubierta
+                it["sin_evidencia_previa"] = True  # text unchanged, but without enough evidence: NOT taken as covered
                 no_hered += 1
     obs_all, reus = ventanas_fase_a(pid, b, mode, la)
     obs, fuera = (obs_all[:MAX_VENTANAS_DELTA], obs_all[MAX_VENTANAS_DELTA:]) if mode == "DELTA" else (obs_all, [])
     sin_fase_a = (mode == "DELTA" and not obs_all)
     visibles = [it for it in items if not it.get("heredada")]
-    if mode == "DELTA":  # alcance acotado: cambiadas primero; lo que excede el tope queda NO_AUDITADA (no se amplía sola)
+    if mode == "DELTA":  # bounded scope: changed ones first; whatever exceeds the cap stays NO_AUDITADA (it does not widen itself)
         orden = {"PROFUNDIDAD": 0, "ENTRADA_SALIDA": 1, "MOVIMIENTO": 2, "ORIENTACION": 3, "INTERACCION_FISICA": 4, "CAMARA": 5}
         crit_v = sorted([it for it in visibles if it["critica"]],
                         key=lambda x: (x["texto"] in antes, min(orden.get(c, 9) for c in x["categorias"]), int(x["id"][1:])))
@@ -407,72 +408,72 @@ def cmd_brief(pid, n):
     aud = ev(pid, "auditor")
     fa = FASE_A.format(video=meta.get("source", "?"), evd=ev(pid), medidas=(", medidas/personas.json, medidas/auto-trayectorias.md" if med else ""),
                        n=n, mode=mode, pid=pid, aud=aud, imgs=imgs, calls=calls,
-                       ventanas=("\n".join(f"  - {a:g}-{b_:g} s" for a, b_ in obs) or "  (ninguna: todo se reutiliza)") +
-                                ("\nFUERA DE ALCANCE (tope de ventanas; NO las observes, quedan NO_AUDITADA): " + ", ".join(f"{a:g}-{b_:g}" for a, b_ in fuera) if fuera else ""),
-                       reutilizadas=("VENTANAS REUTILIZADAS de tu registro anterior (sin cambios y ya medidas): " +
+                       ventanas=("\n".join(f"  - {a:g}-{b_:g} s" for a, b_ in obs) or "  (none: everything is reused)") +
+                                ("\nFUERA DE ALCANCE (window cap; do NOT observe them, they stay NO_AUDITADA): " + ", ".join(f"{a:g}-{b_:g}" for a, b_ in fuera) if fuera else ""),
+                       reutilizadas=("REUSED WINDOWS from your previous record (unchanged and already measured): " +
                                      ", ".join(f"{a:g}-{b_:g}" for a, b_ in reus) + "\n") if reus else "")
-    if sin_fase_a:  # nada espacial ni de tiempos cambió: se omite la fase ciega (una sola llamada al auditor)
+    if sin_fase_a:  # nothing spatial or in the timings changed: the blind phase is skipped (a single call to the auditor)
         if os.path.exists(ev(pid, f"encargo-{n}a.txt")):
             os.remove(ev(pid, f"encargo-{n}a.txt"))
     else:
         open(ev(pid, f"encargo-{n}a.txt"), "w", encoding="utf-8").write(fa)
     conocidos = ER.coincidencias(b, P("metricas", "errores-interpretacion.jsonl"))
     crit = AF.criticas(items)
-    cab = ("AUDITORÍA PUNTUAL (iteración >=2, sin fase A: no cambió nada espacial ni de ventanas). Audita SOLO las afirmaciones de la lista (las "
-           "modificadas o sin evidencia previa suficiente) contra el video y lo cambiado en CAMBIOS; el resto está heredado de la ronda anterior CON evidencia. No amplíes el alcance."
+    cab = ("AUDITORÍA PUNTUAL (iteration >=2, no phase A: nothing spatial or in the windows changed). Audit ONLY the claims on the list (those "
+           "modified or without enough previous evidence) against the video and what changed in CAMBIOS; the rest is inherited from the previous round WITH evidence. Do not widen the scope."
            if sin_fase_a else
-           f"FASE B — AUDITORÍA CONTRA EL PROMPT (tu registro ciego de la fase A ya está escrito: {ev(pid,'auditor','registro-'+str(n)+'.json')})")
+           f"FASE B - AUDIT AGAINST THE PROMPT (your blind phase A record is already written: {ev(pid,'auditor','registro-'+str(n)+'.json')})")
     t = f"""{cab}
 VIDEO: {meta.get('source','?')}
 EVIDENCIA: {ev(pid)}/ (sheets/, frames/, transcript.txt, pitch.txt, scenes.txt, camera.txt{', medidas/' if med else ''})
 REGLAS: {P('reglas-vigentes.md')}
-SOLICITUD: {ev(pid,'solicitud.md')} (las afirmaciones del usuario son datos a contrastar con el video, no verdades)
-HISTORIAL_PETICIONES (R98): {ev(pid,'observaciones-historial.md') if os.path.exists(ev(pid,'observaciones-historial.md')) else 'sin observaciones-historial.md'}; sección superior de {P('traspaso-sesion.md')} (hasta «HISTÓRICO») y las líneas de {pid}; ediciones del usuario sin re-auditar: python3 {P('tools','ciclo.py')} verificar {pid} (empieza por ellas). Lista las peticiones aplicables (fuente → CUMPLIDA | INCUMPLIDA | PARCIAL, cita del prompt); una INCUMPLIDA es BLOQUEANTE.
-PROMPT: {P('prompts',pid+'.md')} (audita solo el bloque ``` de «## Prompt»)
+SOLICITUD: {ev(pid,'solicitud.md')} (the user's statements are data to contrast with the video, not truths)
+HISTORIAL_PETICIONES (R98): {ev(pid,'observaciones-historial.md') if os.path.exists(ev(pid,'observaciones-historial.md')) else 'no observaciones-historial.md'}; top section of {P('traspaso-sesion.md')} (up to "HISTÓRICO") and the lines for {pid}; user edits not re-audited: python3 {P('tools','ciclo.py')} verificar {pid} (start with them). List the applicable requests (source -> CUMPLIDA | INCUMPLIDA | PARCIAL, quote from the prompt); an INCUMPLIDA is BLOQUEANTE.
+PROMPT: {P('prompts',pid+'.md')} (audit only the ``` block under "## Prompt")
 PROMPT_SHA256: {h}
 ITERACIÓN: {n}
 MODO: {mode}
-INFORMES_ANTERIORES: {', '.join(prev) or 'ninguno'}
-OBSERVACIONES: {ev(pid,'observaciones.md') if os.path.exists(ev(pid,'observaciones.md')) else 'ninguna todavía'}
-LINT_PREVIO: el generador ya pasó tools/lint_prompt.py sin errores (estructura, duración, citas del diálogo vs transcripción, R8/R9/R12/R13/R14, respaldo de afirmaciones de profundidad). NO repitas esas comprobaciones; céntrate en fidelidad visual. Avisos del lint: {'; '.join(lint) or 'ninguno'}
+INFORMES_ANTERIORES: {', '.join(prev) or 'none'}
+OBSERVACIONES: {ev(pid,'observaciones.md') if os.path.exists(ev(pid,'observaciones.md')) else 'none yet'}
+LINT_PREVIO: the generator already passed tools/lint_prompt.py without errors (structure, duration, dialogue quotes vs transcript, R8/R9/R12/R13/R14, backing for depth claims). Do NOT repeat those checks; focus on visual fidelity. Lint warnings: {'; '.join(lint) or 'none'}
 {('CÁMARA: '+cam_note(pid)) if cam_note(pid) else ''}
 INSTRUCCIONES DEL ENCARGO: {MODE_B[mode]}
-PRESUPUESTO: herramientas={calls} imagenes={imgs}   (modo {modo_pres}; total de la auditoría, fase A incluida)
-LÍMITES (duros): no superes ese presupuesto ni salgas del alcance (ventanas y afirmaciones de este encargo; no conviertas la auditoría en COMPLETA). Si llegas a un límite o a una afirmación que no puedes verificar dentro de él: DETENTE, asigna NO_AUDITADA a lo pendiente (o INSUFICIENTE/NO_VERIFICABLE si el video no basta), NO apruebes, y en el informe pon la línea exacta «USO: herramientas=<n> imagenes=<m> limite_alcanzado=SI|NO» y la sección NO VERIFICABLE con lo que quedó sin comprobar. Una afirmación visual dudosa o imprecisa NO se da por buena porque su texto no cambió.
-INDEPENDENCIA: la coincidencia entre generador y auditor NO es evidencia. El generador tiene su propio registro (evidencia/{pid}/registro-visual.json): léelo DESPUÉS de comparar tu registro ciego con el prompt, y solo para localizar discrepancias; puedes y debes contradecirlo. Toda afirmación crítica de movimiento/profundidad/entrada-salida se respalda con TU medición o fotogramas, no con el registro del generador.
-PUNTOS_PARA_EL_USUARIO (R98): lo que no puedas dar por cierto (no medible, ambiguo, dos lecturas, preferencia) NO se aprueba por defecto ni se rechaza: sección «PUNTOS PARA EL USUARIO» con qué/dónde, lo que se ve, opciones A/B con texto en inglés, recomendación y riesgo. No bloquean el veredicto. OMISIONES (modo COMPLETA): recorre las ventanas de verif/ventanas.md una a una y pregunta «¿esto aparece en el prompt?» (personas de fondo, objetos y gestos pequeños, sonidos, entradas/salidas; R70).
-AFIRMACIONES: {ev(pid,f'afirmaciones-{n}.md')}  ({len(items)} afirmaciones, {len(crit)} críticas). Asigna a CADA fila crítica un estado: RESPALDADA · CONTRADICHA · INSUFICIENTE · NO_VERIFICABLE con evidencia (fotograma/tiempo/T#/R#). Añade las afirmaciones del prompt que la lista no recoja como A+1… Un prompt no se aprueba con críticas CONTRADICHA o INSUFICIENTE.
+PRESUPUESTO: herramientas={calls} imagenes={imgs}   (mode {modo_pres}; total of the audit, phase A included)
+LÍMITES (hard): do not exceed that budget or leave the scope (windows and claims of this brief; do not turn the audit into a COMPLETA one). If you reach a limit or a claim you cannot verify within it: STOP, assign NO_AUDITADA to what is pending (or INSUFICIENTE/NO_VERIFICABLE if the video is not enough), do NOT approve, and in the report put the exact line "USO: herramientas=<n> imagenes=<m> limite_alcanzado=SI|NO" and the section NO VERIFICABLE with what was left unchecked. A doubtful or imprecise visual claim is NOT taken as good because its text did not change.
+INDEPENDENCIA: agreement between generator and auditor is NOT evidence. The generator has its own record (evidencia/{pid}/registro-visual.json): read it AFTER comparing your blind record with the prompt, and only to locate discrepancies; you can and must contradict it. Every critical movement/depth/entry-exit claim is backed by YOUR measurement or frames, not by the generator's record.
+PUNTOS_PARA_EL_USUARIO (R98): whatever you cannot take as certain (not measurable, ambiguous, two readings, preference) is NOT approved by default nor rejected: section "PUNTOS PARA EL USUARIO" with what/where, what is seen, options A/B with text in English, recommendation and risk. They do not block the verdict. OMISIONES (COMPLETA mode): go through the windows of verif/ventanas.md one by one and ask "does this appear in the prompt?" (background people, small objects and gestures, sounds, entries/exits; R70).
+AFIRMACIONES: {ev(pid,f'afirmaciones-{n}.md')}  ({len(items)} claims, {len(crit)} critical). Assign to EACH critical row a status: RESPALDADA · CONTRADICHA · INSUFICIENTE · NO_VERIFICABLE with evidence (frame/time/T#/R#). Add the prompt claims the list does not pick up as A+1... A prompt is not approved with CONTRADICHA or INSUFICIENTE critical claims.
 """
     if conocidos:
-        t += "PATRONES_DE_ERROR_CONOCIDOS que aparecen en este prompt (pistas para mirar con más cuidado; puedes contradecirlas):\n" + "\n".join(
-            f"  - «{frag}»: {ER.resumen(e)}" for e, frag in conocidos) + "\n"
-    t += ("COMPROBACIONES_R96 (familias que se repetían; compruébalas en el video, no en el texto): (1) contradicciones internas (perfil vs mirada al fondo, nº de pasos vs desplazamiento medido); "
-          "(2) pronombres ambiguos si hay dos o más mujeres; (3) sonidos que la pista no tiene (otras personas, multitud, giros); (4) notas/tabla de riesgos que ya no coinciden con el texto; "
-          "(5) objetos del entorno omitidos (R70); (6) jerga que se lea distinto (back foot, far hand).\n")
+        t += "PATRONES_DE_ERROR_CONOCIDOS appearing in this prompt (hints to look at more carefully; you may contradict them):\n" + "\n".join(
+            f"  - \"{frag}\": {ER.resumen(e)}" for e, frag in conocidos) + "\n"
+    t += ("COMPROBACIONES_R96 (families that kept recurring; check them in the video, not in the text): (1) internal contradictions (profile vs looking at the background, number of steps vs measured displacement); "
+          "(2) ambiguous pronouns if there are two or more women; (3) sounds the track does not have (other people, crowd, spins); (4) notes/risk table that no longer match the text; "
+          "(5) omitted environment objects (R70); (6) jargon that reads differently (back foot, far hand).\n")
     fi, lec = ev(pid, "ficha-escena.md"), ev(pid, "lector", "respuestas.md")
-    t += ("ESCENA_GLOBAL (R124, PRIMERO y antes del detalle de porcentajes/tiempos): compara tu sección «ESCENA GLOBAL» de la fase A con el prompt: "
-          "(1) posición física de la cámara, (2) plano de la escena, (3) recuento de cada objeto y que lo único sea único, (4) causa y mano de cada acción "
-          "(accidente ≠ empujar/lanzar), (5) primer fotograma con la acción ya en marcha y ritmo natural, (6) palabras de riesgo (W13 del lint: «shoves», «a few», "
-          "«large», «from beside», «brisk») y su lectura literal. Una diferencia en cualquiera de las seis es BLOQUEANTE aunque los % y los tiempos sean exactos.\n")
+    t += ("ESCENA_GLOBAL (R124, FIRST and before the detail of percentages/times): compare your \"ESCENA GLOBAL\" section from phase A with the prompt: "
+          "(1) physical position of the camera, (2) layout of the scene, (3) count of each object and that anything unique stays unique, (4) cause and hand of each action "
+          "(accident != push/throw), (5) first frame with the action already under way and a natural pace, (6) risk words (lint W13: \"shoves\", \"a few\", "
+          "\"large\", \"from beside\", \"brisk\") and their literal reading. A difference in any of the six is BLOQUEANTE even if the percentages and times are exact.\n")
     if os.path.exists(fi):
-        t += f"FICHA_DE_ESCENA (capa A, medida por el generador; es un dato a contrastar, NO evidencia): {fi}\n"
+        t += f"FICHA_DE_ESCENA (layer A, measured by the generator; it is data to contrast, NOT evidence): {fi}\n"
     if os.path.exists(lec):
-        t += f"LECTOR_CIEGO (lo que entendería un generador que solo lee el prompt): {lec}. Toda 'palabra dudosa' o 'tuve que inventar' del lector es un posible hallazgo.\n"
-    t += f"""FUERA_DE_ALCANCE: {n_fuera} afirmación(es) crítica(s) marcada(s) como tal en la lista por tope de alcance → NO_AUDITADA, sin mirar el video.
-SIN_EVIDENCIA_PREVIA: {no_hered} afirmación(es) con texto sin cambios pero sin evidencia suficiente en la auditoría anterior (se auditan dentro del presupuesto).
-HEREDADAS_SIN_TABLA: {hered_sin_tabla} afirmación(es) no críticas sin cambios, no verificadas individualmente (constarán así en la entrega).
-SALIDA: sigue el formato de tu definición (incluye la sección AFIRMACIONES y, en cada hallazgo, los 5 campos de corrección) EN EL ARCHIVO; tu respuesta final al agente principal son ≤10 líneas (veredicto, sha, nº de hallazgos por severidad, nº de afirmaciones por estado y ruta del informe), sin repetir el informe. Escribe el informe COMPLETO también en {ev(pid,'auditor','informe-'+str(n)+'.md')} (con Bash, heredoc) y añade en él una línea exacta «SHA256_AUDITADO: <sha>» con el sha del bloque que auditaste (compruébalo con: python3 {P('tools','ciclo.py')} hash {pid}). Si el sha no coincide con PROMPT_SHA256, RECHAZADO (versión equivocada). Escribe solo en {aud}/. Mismo criterio de aprobación en toda iteración; NOTAS DE OBSERVACIÓN breves (máx. 25 líneas en modo DELTA).
+        t += f"LECTOR_CIEGO (what a generator that only reads the prompt would understand): {lec}. Every 'doubtful word' or 'had to invent' from the reader is a possible finding.\n"
+    t += f"""FUERA_DE_ALCANCE: {n_fuera} critical claim(s) marked as such in the list because of the scope cap -> NO_AUDITADA, without looking at the video.
+SIN_EVIDENCIA_PREVIA: {no_hered} claim(s) with unchanged text but without enough evidence in the previous audit (they are audited within the budget).
+HEREDADAS_SIN_TABLA: {hered_sin_tabla} non-critical claim(s) unchanged, not individually verified (they will be recorded as such in the delivery).
+SALIDA: follow the format of your definition (include the AFIRMACIONES section and, in each finding, the 5 correction fields) IN THE FILE; your final reply to the main agent is <=10 lines (verdict, sha, number of findings by severity, number of claims by status and the report path), without repeating the report. Write the COMPLETE report also to {ev(pid,'auditor','informe-'+str(n)+'.md')} (with Bash, heredoc) and add to it an exact line "SHA256_AUDITADO: <sha>" with the sha of the block you audited (check it with: python3 {P('tools','ciclo.py')} hash {pid}). If the sha does not match PROMPT_SHA256, RECHAZADO (wrong version). Write only in {aud}/. Same approval criterion in every iteration; short NOTAS DE OBSERVACIÓN (max. 25 lines in DELTA mode).
 """
     if rules_diff:
         t += "\n" + rules_diff + "\n"
     if diff:
-        t += f"\nCAMBIOS respecto a la última versión auditada (v{la}):\n{diff}\n"
+        t += f"\nCAMBIOS relative to the last audited version (v{la}):\n{diff}\n"
     open(ev(pid, f"encargo-{n}.txt"), "w", encoding="utf-8").write(t)
-    print((f"SIN FASE A (puntual): una sola llamada al auditor con encargo-{n}.txt" if sin_fase_a else
-           f"FASE A → {ev(pid, f'encargo-{n}a.txt')}  ({len(obs)} ventana(s) a observar a ciegas, {len(reus)} reutilizada(s))"))
-    print(f"FASE B → {ev(pid, f'encargo-{n}.txt')}  ({len(items)} afirmaciones, {len(crit)} críticas; {len(conocidos)} patrón(es) conocido(s))")
+    print((f"NO PHASE A (spot): a single call to the auditor with encargo-{n}.txt" if sin_fase_a else
+           f"FASE A -> {ev(pid, f'encargo-{n}a.txt')}  ({len(obs)} window(s) to observe blind, {len(reus)} reused)"))
+    print(f"FASE B -> {ev(pid, f'encargo-{n}.txt')}  ({len(items)} claims, {len(crit)} critical; {len(conocidos)} known pattern(s))")
     print(f"Invocation: Agent(subagent_type=prompt-auditor, model={_cfg.audit('auditor_model')}, effort={_cfg.audit('auditor_effort')}) "
-          "with «Your brief (phase A) is in …a.txt; when done, do phase B with …/encargo-<n>.txt». "
+          "with \"Your brief (phase A) is in ...a.txt; when done, do phase B with .../encargo-<n>.txt\". "
           f"Spot audit: model={_cfg.audit('spot_model')}, effort={_cfg.audit('spot_effort')} (project.json).")
 
 
@@ -480,29 +481,29 @@ def cmd_medir(pid):
     r = subprocess.run([sys.executable, P("tools", "medir_personas.py"), pid], capture_output=True, text=True)
     print((r.stdout or "").strip())
     if r.returncode:
-        print("Medición automática NO disponible:", (r.stderr or "").strip().splitlines()[-1] if r.stderr else "error",
-              "\n→ El flujo sigue con anotación manual (fotogramas.py + trayectoria.py --muestras). Declara esta limitación en el informe.")
+        print("Automatic measurement NOT available:", (r.stderr or "").strip().splitlines()[-1] if r.stderr else "error",
+              "\n-> The flow continues with manual annotation (fotogramas.py + trayectoria.py --muestras). State this limitation in the report.")
         sys.exit(0)
     TJ = __import__("trayectoria")
     d = json.load(open(ev(pid, "medidas", "personas.json")))
     cam = TJ.leer_camera(ev(pid, "camera.txt"))
-    L = ["# Trayectorias automáticas (ORIENTATIVO: medición por código; verifica con fotogramas.py --cajas)",
-         "Ventanas de 1.0 s (paso 0.5 s) por pista. Clase = lateral/profundidad compensadas con camera.txt; «indeterminada» = evidencia insuficiente o "
-         "cámara que contamina la profundidad. Nada de esto sustituye a mirar el video.", ""]
+    L = ["# Automatic trajectories (INDICATIVE: measured by code; verify with fotogramas.py --cajas)",
+         "1.0 s windows (0.5 s step) per track. Class = lateral/depth compensated with camera.txt; \"indeterminada\" = insufficient evidence or "
+         "a camera that contaminates depth. None of this replaces looking at the video.", ""]
     for pk, info in d["pistas"].items():
         if info["n"] < 4:
             continue
         ms = TJ.muestras_de_pista(pid, pk)
-        L.append(f"## {pk}  ({info['t_ini']:.2f}-{info['t_fin']:.2f} s, {info['n']} muestras)")
+        L.append(f"## {pk}  ({info['t_ini']:.2f}-{info['t_fin']:.2f} s, {info['n']} samples)")
         t = info["t_ini"]
         while t + 0.9 <= info["t_fin"] + 1e-6:
             r = TJ.clasificar(ms, None, cam or None, False, t, t + 1.0)
-            L.append(f"- {t:.1f}-{t+1.0:.1f}s: **{r['clase']}** (lateral={r['lateral']}, profundidad={r['profundidad']}, confianza={r['confianza']}) "
+            L.append(f"- {t:.1f}-{t+1.0:.1f}s: **{r['clase']}** (lateral={r['lateral']}, depth={r['profundidad']}, confidence={r['confianza']}) "
                      f"{'; '.join(r['avisos'][:1])}")
             t += 0.5
         L.append("")
     open(ev(pid, "medidas", "auto-trayectorias.md"), "w", encoding="utf-8").write("\n".join(L))
-    print(f"→ {ev(pid,'medidas','auto-trayectorias.md')}")
+    print(f"-> {ev(pid,'medidas','auto-trayectorias.md')}")
 
 
 def protocolo_v2(pid, n):
@@ -510,57 +511,57 @@ def protocolo_v2(pid, n):
 
 
 def comprobar_presupuesto(pid, n, informe):
-    """Límites de consumo declarados en el encargo (PRESUPUESTO: herramientas=N imagenes=M) frente a lo declarado por el auditor («USO: …») y a las
-    imágenes que realmente dejó en auditor/. Lo verificable en código: el informe debe declarar el uso, no excederlo, y no haber llegado al límite.
-    Lo NO verificable en código: que el recuento de llamadas sea veraz (lo informa el propio auditor)."""
+    """Consumption limits declared in the brief (PRESUPUESTO: herramientas=N imagenes=M) against what the auditor declared ("USO: ...") and against the
+    images it actually left in auditor/. What is verifiable in code: the report must declare its usage, not exceed it, and not have reached the limit.
+    What is NOT verifiable in code: that the tool-call count is truthful (the auditor itself reports it)."""
     enc = read(ev(pid, f"encargo-{n}.txt"))
     m = re.search(r"^PRESUPUESTO:\s*herramientas=(\d+)\s+imagenes=(\d+)", enc, re.M)
     if not m:
-        return [], ["Encargo sin PRESUPUESTO (generado antes de los límites duros): consumo no comprobado"]
+        return [], ["Brief without PRESUPUESTO (generated before the hard limits): consumption not checked"]
     lim_h, lim_i = int(m[1]), int(m[2])
     u = re.search(r"^\W*USO:\s*herramientas=(\d+)\s+imagenes=(\d+)\s+limite_alcanzado=(SI|NO)", informe, re.M | re.I)
     errs, avs = [], []
     if not u:
-        errs.append(f"[PRESUPUESTO] El informe no declara «USO: herramientas=<n> imagenes=<m> limite_alcanzado=SI|NO» (límites: {lim_h} / {lim_i}); consumo sin comprobar")
+        errs.append(f"[PRESUPUESTO] (budget) The report does not declare \"USO: herramientas=<n> imagenes=<m> limite_alcanzado=SI|NO\" (limits: {lim_h} / {lim_i}); consumption unchecked")
     else:
         if int(u[1]) > lim_h or int(u[2]) > lim_i:
-            errs.append(f"[PRESUPUESTO EXCEDIDO] herramientas {u[1]}/{lim_h}, imágenes {u[2]}/{lim_i}: la auditoría rebasó su límite")
+            errs.append(f"[PRESUPUESTO EXCEDIDO] (budget exceeded) tools {u[1]}/{lim_h}, images {u[2]}/{lim_i}: the audit went over its limit")
         if u[3].upper() == "SI":
-            errs.append("[AUDITORÍA INCOMPLETA] el auditor alcanzó el límite y detuvo la auditoría: lo pendiente consta como NO_AUDITADA/NO VERIFICABLE; no se declara satisfactoria")
+            errs.append("[AUDITORÍA INCOMPLETA] (incomplete audit) the auditor reached the limit and stopped the audit: what is pending is recorded as NO_AUDITADA/NO VERIFICABLE; it is not declared satisfactory")
     t0 = min(os.path.getmtime(f) for f in (ev(pid, f"encargo-{n}.txt"), ev(pid, f"encargo-{n}a.txt")) if os.path.exists(f))
     hechas = [f for f in glob.glob(ev(pid, "auditor", "*")) if f.lower().endswith((".jpg", ".jpeg", ".png")) and os.path.getmtime(f) >= t0 - 2]
     if len(hechas) > lim_i:
-        errs.append(f"[PRESUPUESTO EXCEDIDO] {len(hechas)} imágenes generadas en auditor/ para esta iteración (límite {lim_i})")
+        errs.append(f"[PRESUPUESTO EXCEDIDO] (budget exceeded) {len(hechas)} images generated in auditor/ for this iteration (limit {lim_i})")
     return errs, avs
 
 
 def comprobar_protocolo(pid, n, informe):
-    """(errores, avisos) del protocolo v2: tabla de afirmaciones completa, sin críticas contradichas/insuficientes, registro ciego válido
-    y sin conflictos bloqueantes entre registros y medidas."""
+    """(errors, warnings) of protocol v2: complete claims table, no contradicted/insufficient critical claims, valid blind record
+    and no blocking conflicts between records and measurements."""
     errs, avs = [], []
     items = json.loads(read(ev(pid, f"afirmaciones-{n}.json"), "[]") or "[]")
     crit = [it["id"] for it in items if it["critica"]]
     tabla = AF.leer_tabla_auditor(informe)
     faltan = [i for i in crit if i not in tabla]
     if faltan:
-        errs.append(f"[PROTOCOLO] El informe no asigna estado a {len(faltan)} afirmación(es) crítica(s): {', '.join(faltan[:12])}{'…' if len(faltan) > 12 else ''}")
+        errs.append(f"[PROTOCOLO] (protocol) The report assigns no status to {len(faltan)} critical claim(s): {', '.join(faltan[:12])}{'...' if len(faltan) > 12 else ''}")
     for i in crit:
         if i in tabla and tabla[i][0] in ("CONTRADICHA", "INSUFICIENTE"):
             texto = next((it["texto"] for it in items if it["id"] == i), "")
-            errs.append(f"[AFIRMACIÓN {tabla[i][0]}] {i}: «{texto[:140]}» — {tabla[i][1][:200]}")
+            errs.append(f"[AFIRMACIÓN {tabla[i][0]}] (claim) {i}: \"{texto[:140]}\" - {tabla[i][1][:200]}")
         elif i in tabla and tabla[i][0] == "NO_AUDITADA":
             texto = next((it["texto"] for it in items if it["id"] == i), "")
-            errs.append(f"[AUDITORÍA INCOMPLETA] {i} NO_AUDITADA: «{texto[:140]}» (no se miró por límite o alcance; no se da por verificada)")
+            errs.append(f"[AUDITORÍA INCOMPLETA] (incomplete audit) {i} NO_AUDITADA: \"{texto[:140]}\" (not looked at because of limit or scope; not taken as verified)")
         elif i in tabla and tabla[i][0] == "NO_VERIFICABLE":
-            avs.append(f"{i} NO_VERIFICABLE (debe constar en la sección NO VERIFICABLE)")
+            avs.append(f"{i} NO_VERIFICABLE (must appear in the NO VERIFICABLE section)")
     e3, a3 = comprobar_presupuesto(pid, n, informe)
     errs += e3
     avs += a3
     pa = ev(pid, "auditor", f"registro-{n}.json")
     if not os.path.exists(ev(pid, f"encargo-{n}a.txt")):
-        return errs, avs  # auditoría puntual (sin fase A): solo la tabla de afirmaciones modificadas
+        return errs, avs  # spot audit (no phase A): only the table of modified claims
     if not os.path.exists(pa):
-        errs.append(f"[PROTOCOLO] Falta el registro ciego del auditor ({pa}): la fase A no se hizo")
+        errs.append(f"[PROTOCOLO] (protocol) The auditor's blind record is missing ({pa}): phase A was not done")
     else:
         e2, _ = RG.validar(pid, pa)
         errs += [f"[REGISTRO AUDITOR] {x}" for x in e2]
@@ -569,7 +570,7 @@ def comprobar_protocolo(pid, n, informe):
             for r in RG.comparar(gen, RG.cargar(pa), RG.medidas(pid)):
                 (errs if r["nivel"] == "BLOQUEANTE" else avs).append(f"[{r['tipo']}] {r['msg']}")
         else:
-            avs.append("No hay registro-visual.json del generador: no se pudo comparar registros")
+            avs.append("There is no registro-visual.json from the generator: records could not be compared")
     return errs, avs
 
 
@@ -579,7 +580,7 @@ def cmd_comparar(pid, n):
         print("ERROR ·", x)
     for x in avs:
         print("AVISO ·", x)
-    print(f"comparar {pid} #{n}: {len(errs)} error(es), {len(avs)} aviso(s)")
+    print(f"comparar {pid} #{n}: {len(errs)} error(s), {len(avs)} warning(s)")
 
 
 SEC = re.compile(r"^(VEREDICTO|ITERACI[ÓO]N|NOTAS DE OBSERVACI[ÓO]N|HALLAZGOS|AFIRMACIONES|PETICIONES DEL USUARIO|PUNTOS PARA EL USUARIO|NO VERIFICABLE|CORRECCIONES PREVIAS|LO QUE EST[ÁA] BIEN|COMPROBACIONES DE ACCESO|SHA256_AUDITADO)", re.M)
@@ -616,7 +617,7 @@ def report_path(pid, n):
     for p in (ev(pid, "auditor", f"informe-{n}.md"), ev(pid, f"informe-{n}.md")):
         if os.path.exists(p):
             return p
-    sys.exit(f"No hay informe del auditor para la iteración {n} (esperado: {ev(pid,'auditor','informe-'+str(n)+'.md')})")
+    sys.exit(f"There is no auditor report for iteration {n} (expected: {ev(pid,'auditor','informe-'+str(n)+'.md')})")
 
 
 LITERAL_RX = re.compile(r"«[^»]+»\s*(?:por|→|->|to)\s*«|\b(?:quitar|eliminar|borrar|delete|remove)\s+«")
@@ -636,12 +637,12 @@ def cmd_consolidar(pid, n):
     incompleta = [e for e in proto_errs if e.startswith(("[AUDITORÍA INCOMPLETA]", "[PRESUPUESTO"))]
     proto_errs = [e for e in proto_errs if e not in incompleta]
     cur = sha(block_of(pid))
-    out = [f"# Correcciones consolidadas — {pid} — iteración {n}", "",
-           (f"**AUDITORÍA INCOMPLETA / FUERA DE PRESUPUESTO: no se declara satisfactoria ni se sella.** {len(incompleta)} punto(s) sin verificar (sección «NO VERIFICADO»). "
-            "No se amplía sola: decide el agente principal o el usuario.") if incompleta else "",
-           f"Veredicto del auditor: **{veredicto}**  ·  sha auditado: {shaa[1][:12] if shaa else 'NO INDICADO'}  ·  sha actual: {cur[:12]}",
-           "" if (shaa and shaa[1] == cur) else "**AVISO: el texto actual no es el que auditó el auditor.**", "",
-           "## A corregir (todo en UNA sola pasada; conserva «LO QUE ESTÁ BIEN»)", ""]
+    out = [f"# Consolidated corrections - {pid} - iteration {n}", "",
+           (f"**INCOMPLETE AUDIT / OVER BUDGET: not declared satisfactory and not sealed.** {len(incompleta)} point(s) unverified (section \"NO VERIFICADO\"). "
+            "It does not widen itself: the main agent or the user decides.") if incompleta else "",
+           f"Auditor verdict: **{veredicto}**  ·  audited sha: {shaa[1][:12] if shaa else 'NOT INDICATED'}  ·  current sha: {cur[:12]}",
+           "" if (shaa and shaa[1] == cur) else "**WARNING: the current text is not the one the auditor audited.**", "",
+           "## To fix (all in ONE pass; keep \"LO QUE ESTÁ BIEN\")", ""]
     n_i = 0
     for e in lint:
         n_i += 1
@@ -651,37 +652,37 @@ def cmd_consolidar(pid, n):
         out.append(f"{n_i}. [AUDITOR] {g.strip()}")
     n_lit = sum(1 for g in graves if LITERAL_RX.search(g))
     if graves:
-        out.insert(out.index("## A corregir (todo en UNA sola pasada; conserva «LO QUE ESTÁ BIEN»)") + 1,
-                   f"_Hallazgos del auditor con instrucción literal («X» por «Y» / quitar «X»): {n_lit} de {len(graves)} → aplícalos con Edit el agente principal, sin reanudar al generador. "
-                   "Solo los que exigen reobservar el video justifican reanudarlo._")
+        out.insert(out.index("## To fix (all in ONE pass; keep \"LO QUE ESTÁ BIEN\")") + 1,
+                   f"_Auditor findings with a literal instruction (\"X\" to \"Y\" / remove \"X\"): {n_lit} of {len(graves)} -> the main agent applies them with Edit, without resuming the generator. "
+                   "Only those that require re-observing the video justify resuming it._")
     for e in proto_errs:
         n_i += 1
         out.append(f"{n_i}. {e}")
     if not n_i:
-        out.append("(nada obligatorio)")
-    out += ["", "## Menores (opcionales; aplícalos si no riesgan regresiones)", ""] + ([m.strip() + "\n" for m in menores] or ["(ninguno)"])
+        out.append("(nothing mandatory)")
+    out += ["", "## Minor (optional; apply them if they do not risk regressions)", ""] + ([m.strip() + "\n" for m in menores] or ["(none)"])
     if incompleta:
-        out += ["", "## NO VERIFICADO (límite de consumo o alcance)", ""] + [f"- {x}" for x in incompleta]
+        out += ["", "## NO VERIFICADO (not verified: consumption limit or scope)", ""] + [f"- {x}" for x in incompleta]
     if proto_avs:
-        out += ["", "## Avisos del protocolo", ""] + [f"- {x}" for x in proto_avs]
+        out += ["", "## Protocol warnings", ""] + [f"- {x}" for x in proto_avs]
     if graves or proto_errs:
-        out += ["", "## Aprendizaje", "", "Cada hallazgo confirmado como error de interpretación debe registrarse (y, si es un patrón, con su disparador) con "
-                "`python3 tools/errores.py add --json '{…}'` (campos en tools/errores.py) una vez comprobado en fotogramas (R18)."]
-    out += ["", "## NO TOCAR", "", parts.get("LO QUE", "(no indicado)"), "", "## NO VERIFICABLE", "", parts.get("NO VER", "(no indicado)")]
-    puntos = "\n".join(parts.get("PUNTOS", "").splitlines()[1:]).strip()  # sin la línea de cabecera
-    if puntos:  # R98: el agente principal los pregunta al usuario antes de entregar (R82e/R94); no bloquean el sello
-        out += ["", "## PUNTOS PARA EL USUARIO (preguntar antes de entregar; no bloquean)", "", puntos]
+        out += ["", "## Learning", "", "Every finding confirmed as an interpretation error must be recorded (and, if it is a pattern, with its trigger) with "
+                "`python3 tools/errores.py add --json '{...}'` (fields in tools/errores.py) once checked against frames (R18)."]
+    out += ["", "## DO NOT TOUCH", "", parts.get("LO QUE", "(not indicated)"), "", "## NO VERIFICABLE", "", parts.get("NO VER", "(not indicated)")]
+    puntos = "\n".join(parts.get("PUNTOS", "").splitlines()[1:]).strip()  # without the header line
+    if puntos:  # R98: the main agent asks the user before delivering (R82e/R94); they do not block the seal
+        out += ["", "## PUNTOS PARA EL USUARIO (ask before delivering; they do not block)", "", puntos]
     pet = parts.get("PETICI", "")
     incum = [l for l in pet.splitlines() if re.search(r"INCUMPLIDA", l)]
     if incum:
-        out += ["", "## PETICIONES DEL USUARIO INCUMPLIDAS (bloqueantes)", ""] + incum
+        out += ["", "## PETICIONES DEL USUARIO INCUMPLIDAS (unfulfilled user requests; blocking)", ""] + incum
     open(ev(pid, f"correcciones-{n}.md"), "w").write("\n".join(out) + "\n")
-    notas = f"<!-- Iteración {n}, sha {shaa[1][:12] if shaa else '?'} · notas del auditor: afirmaciones con evidencia propia; reutilizables solo con las reglas del MODO DELTA -->\n" + parts.get("NOTAS ", "") + "\n"
-    open(ev(pid, "observaciones.md"), "w").write(notas)  # solo la última; el resto va al historial
+    notas = f"<!-- Iteration {n}, sha {shaa[1][:12] if shaa else '?'} - auditor notes: claims with their own evidence; reusable only under the DELTA mode rules -->\n" + parts.get("NOTAS ", "") + "\n"
+    open(ev(pid, "observaciones.md"), "w").write(notas)  # only the latest; the rest goes to the history
     with open(ev(pid, "observaciones-historial.md"), "a") as f:
         f.write("\n\n" + notas)
     import shutil
-    shutil.copy(P("reglas-vigentes.md"), ev(pid, "versiones", f"reglas-{n}.md"))  # reglas vigentes cuando se auditó
+    shutil.copy(P("reglas-vigentes.md"), ev(pid, "versiones", f"reglas-{n}.md"))  # rules in force when it was audited
     if shaa:
         v = None
         for x in versions(pid):
@@ -690,32 +691,32 @@ def cmd_consolidar(pid, n):
         if v:
             open(ev(pid, "versiones", f"auditado-v{v}"), "w").write(f"iteración {n}\n")
     print("\n".join(out))
-    print(f"\n→ guardado en {ev(pid,f'correcciones-{n}.md')}  (graves: {len(graves)}, lint: {len(lint)}, protocolo: {len(proto_errs)}, menores: {len(menores)})")
+    print(f"\n-> saved to {ev(pid,f'correcciones-{n}.md')}  (serious: {len(graves)}, lint: {len(lint)}, protocol: {len(proto_errs)}, minor: {len(menores)})")
 
 
 def cmd_sello(pid, n):
     txt = read(report_path(pid, n))
     if not re.search(r"VEREDICTO:\s*APROBADO\b", txt):
-        sys.exit("El informe no es APROBADO: no se sella.")
+        sys.exit("The report is not APROBADO: not sealing.")
     shaa = re.search(r"SHA256_AUDITADO:\s*([0-9a-f]{64})", txt)
     cur = sha(block_of(pid))
     if not shaa or shaa[1] != cur:
-        sys.exit(f"NO SE SELLA: el auditor aprobó {shaa[1][:12] if shaa else 'sin indicar sha'} y el texto actual es {cur[:12]}. "
-                 "Re-audita esta versión (o usa autorizar-edicion si es un cambio pedido por el usuario).")
+        sys.exit(f"NOT SEALED: the auditor approved {shaa[1][:12] if shaa else 'without indicating a sha'} and the current text is {cur[:12]}. "
+                 "Re-audit this version (or use autorizar-edicion if it is a change requested by the user).")
     errs = [r for r in LP.lint(pid, root=ROOT) if r[1] == "ERROR"]
     if errs:
-        sys.exit("NO SE SELLA: el lint tiene errores:\n" + "\n".join(f"{c} {m}" for c, l, m in errs))
-    proto = "protocolo v2 (fase A ciega + tabla de afirmaciones)" if protocolo_v2(pid, n) else "protocolo anterior (sin fase ciega ni tabla de afirmaciones)"
+        sys.exit("NOT SEALED: the lint has errors:\n" + "\n".join(f"{c} {m}" for c, l, m in errs))
+    proto = "protocol v2 (blind phase A + claims table)" if protocolo_v2(pid, n) else "previous protocol (no blind phase or claims table)"
     if protocolo_v2(pid, n):
         pe, _pa = comprobar_protocolo(pid, n, txt)
         if pe:
-            sys.exit("NO SE SELLA: el protocolo de auditoría no se cumple:\n" + "\n".join(pe))
+            sys.exit("NOT SEALED: the audit protocol is not met:\n" + "\n".join(pe))
     cmd_snapshot_quiet(pid)
     seal = {"protocolo": proto, "sha": cur, "iteracion": int(n), "fecha": datetime.datetime.now().isoformat(timespec="seconds"), "ediciones": []}
     json.dump(seal, open(ev(pid, "sello.json"), "w"), indent=1)
-    body = f"# Auditoría {pid} — APROBADO por el auditor (iteración {n}) · sha {cur[:12]}\n\n" + txt + "\n\n---\n\n" + read(P("prompts", pid + ".md"))
+    body = f"# Audit {pid} - APROBADO by the auditor (iteration {n}) · sha {cur[:12]}\n\n" + txt + "\n\n---\n\n" + read(P("prompts", pid + ".md"))
     open(P("auditorias", pid + ".md"), "w").write(body)
-    print(f"SELLADO {pid}: sha {cur[:12]} (iteración {n}; {proto}) → auditorias/{pid}.md")
+    print(f"SEALED {pid}: sha {cur[:12]} (iteration {n}; {proto}) -> auditorias/{pid}.md")
     c = _cola()
     if pid in c["activos"]:
         cmd_cola(["terminar", pid])
@@ -737,48 +738,48 @@ def cmd_verificar(pid):
     s = json.loads(read(ev(pid, "sello.json"), "{}") or "{}")
     cur = sha(block_of(pid))
     if not s:
-        sys.exit(f"{pid}: SIN SELLO (no aprobado por el auditor). No lo entregues como aprobado.")
+        sys.exit(f"{pid}: NO SEAL (not approved by the auditor). Do not deliver it as approved.")
     if cur == s["sha"]:
         ed = s.get("ediciones", [])
-        print(f"{pid}: OK, el prompt coincide con el sellado (sha {cur[:12]})." + (f" OJO: {len(ed)} edición(es) del usuario NO re-auditadas: {'; '.join(e['motivo'] for e in ed)}" if ed else ""))
+        print(f"{pid}: OK, the prompt matches the sealed one (sha {cur[:12]})." + (f" NOTE: {len(ed)} user edit(s) NOT re-audited: {'; '.join(e['motivo'] for e in ed)}" if ed else ""))
         return
     old = None
     for v in versions(pid):
         if read(ev(pid, "versiones", f"v{v}.sha")).strip() == s["sha"]:
             old = read(ev(pid, "versiones", f"v{v}.md")).splitlines()
-    print(f"{pid}: ¡DISTINTO del sellado! sellado {s['sha'][:12]} vs actual {cur[:12]}")
+    print(f"{pid}: DIFFERENT from the sealed one! sealed {s['sha'][:12]} vs current {cur[:12]}")
     if old:
-        print("\n".join(list(difflib.unified_diff(old, block_of(pid).splitlines(), "sellado", "actual", lineterm="", n=0))[:60]))
+        print("\n".join(list(difflib.unified_diff(old, block_of(pid).splitlines(), "sealed", "current", lineterm="", n=0))[:60]))
     sys.exit(1)
 
 
 def cmd_autorizar(pid, motivo):
     s = json.loads(read(ev(pid, "sello.json"), "{}") or "{}")
     if not s:
-        sys.exit("No hay sello previo: audita y sella primero.")
+        sys.exit("There is no previous seal: audit and seal first.")
     cmd_snapshot_quiet(pid)
     errs = [r for r in LP.lint(pid, root=ROOT) if r[1] == "ERROR"]
     if errs:
-        sys.exit("Lint con errores:\n" + "\n".join(f"{c} {m}" for c, l, m in errs))
+        sys.exit("Lint with errors:\n" + "\n".join(f"{c} {m}" for c, l, m in errs))
     cur = sha(block_of(pid))
     s.setdefault("ediciones", []).append({"motivo": motivo, "sha_anterior": s["sha"], "sha": cur,
                                           "fecha": datetime.datetime.now().isoformat(timespec="seconds"), "re_auditado": False})
     s["sha"] = cur
     json.dump(s, open(ev(pid, "sello.json"), "w"), indent=1)
-    print(f"Edición registrada (NO re-auditada): {motivo}  sha {cur[:12]}")
+    print(f"Edit recorded (NOT re-audited): {motivo}  sha {cur[:12]}")
 
 
 def cmd_sello_legado(pid, n, nota):
-    """Sella un prompt aprobado ANTES de existir el control de sha (sin SHA256_AUDITADO en el informe). Queda marcado como legado."""
+    """Seals a prompt approved BEFORE the sha check existed (no SHA256_AUDITADO in the report). It is marked as legacy."""
     cmd_snapshot_quiet(pid)
     errs = [r for r in LP.lint(pid, root=ROOT) if r[1] == "ERROR"]
     if errs:
-        sys.exit("Lint con errores:\n" + "\n".join(f"{c} {m}" for c, l, m in errs))
+        sys.exit("Lint with errors:\n" + "\n".join(f"{c} {m}" for c, l, m in errs))
     cur = sha(block_of(pid))
     seal = {"sha": cur, "iteracion": int(n), "legado": True, "fecha": datetime.datetime.now().isoformat(timespec="seconds"),
             "ediciones": [{"motivo": nota, "re_auditado": False}]}
     json.dump(seal, open(ev(pid, "sello.json"), "w"), indent=1)
-    print(f"Sello LEGADO {pid}: sha {cur[:12]}; {nota}")
+    print(f"LEGACY seal {pid}: sha {cur[:12]}; {nota}")
 
 
 def cmd_registrar(pid, fase, seg, nota=""):
@@ -808,7 +809,7 @@ def cmd_importar(pid, n, salida):
                     last = t
     os.makedirs(ev(pid, "auditor"), exist_ok=True)
     open(ev(pid, "auditor", f"informe-{n}.md"), "w").write(last)
-    print(f"Importado informe {n}: {len(last)} caracteres")
+    print(f"Imported report {n}: {len(last)} characters")
 
 
 if __name__ == "__main__":

@@ -92,7 +92,7 @@ class Casos(unittest.TestCase):
         r = TJ.clasificar(muestras(h=(0.30, 0.555), pies=(0.70, 0.90)), camara=camara(zoom=(1, 1.12)))
         self.assertEqual(r["profundidad"], "indeterminada")
         self.assertEqual(r["nivel"], "AMBIGUO")
-        self.assertTrue(any("paralaje" in a for a in r["avisos"]))
+        self.assertTrue(any("parallax" in a for a in r["avisos"]))
 
     def test_4e_referencia_a_profundidad_similar_resuelve_el_avance(self):
         """Con un objeto fijo sobre el mismo suelo que crece igual (x1.8), el sujeto no se acercó: estable."""
@@ -133,8 +133,8 @@ class Casos(unittest.TestCase):
         r = TJ.clasificar(muestras(h=(0.30, 0.45), pies=(0.80, 0.80)), camara_estatica=True)
         self.assertEqual(r["profundidad"], "indeterminada")
         self.assertEqual(r["clase"], "indeterminada")
-        self.assertTrue(any("un indicio" in a for a in r["avisos"]))
-        self.assertTrue(any("No inventes" in a for a in r["avisos"]))
+        self.assertTrue(any("one depth cue" in a for a in r["avisos"]))
+        self.assertTrue(any("Do not invent" in a for a in r["avisos"]))
 
     def test_5b_indicios_contradictorios(self):
         r = TJ.clasificar(muestras(h=(0.30, 0.45), pies=(0.80, 0.72)), camara_estatica=True)
@@ -175,7 +175,7 @@ class Casos(unittest.TestCase):
             m["recortado"] = True
         r = TJ.clasificar(ms, camara_estatica=True)
         self.assertEqual(r["confianza"], "insuficiente")  # solo quedan 2 muestras válidas
-        self.assertTrue(any("borde" in a for a in r["avisos"]))
+        self.assertTrue(any("edge" in a for a in r["avisos"]))
 
     def test_7_todas_recortadas(self):
         r = TJ.clasificar(muestras(recortado=True), camara_estatica=True)

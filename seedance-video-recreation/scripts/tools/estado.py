@@ -57,29 +57,71 @@ _ETAPA_EN = [("Sellado en la auditoría", "Sealed at audit"), ("Entregado tras l
              ("Preparando", "Preparing"), ("Auditoría", "Audit"), (" de ", " of "), ("fase A (ciega)", "phase A (blind)"),
              ("fase B (con el prompt)", "phase B (with the prompt)"), ("informe listo", "report ready"), ("consolidada", "consolidated")]
 
+# Labels in the user's language (project.json "user_language"). Other languages fall back to English; Claude translates.
+TXT = {
+    "en": {"version": "version", "stage": "Stage", "audits": "audits {n} of {m}", "last": "Last audit", "fid": "Fidelity",
+           "lint": "Lint", "notes": "Delivery notes", "not_written": "not written yet", "extra": "Extra audit",
+           "questions": "Questions for you", "not_audited": "— (not audited yet)", "supported": "supported",
+           "n_not_audited": "not audited", "this_text": "audited this exact text",
+           "before_fixes": "computed before the later fixes (not re-audited)", "lint_fmt": "{e} errors, {w} warnings",
+           "approved": "APPROVED", "rejected": "REJECTED",
+           "offer": ("Fidelity {p} % is below {u} %: offer the user ONE more audit ({kind}, recommended) after applying the "
+                     "fixes. Ask first. If yes: `{cmd}`"),
+           "full": "a full audit", "delta": "a delta check of what was fixed",
+           "head": "| Video | Version | Stage | Last audit | Fidelity | Lint | Open questions | Extra audit? |",
+           "offer_short": "offer", "foot": "\\* computed before later fixes that were not re-audited."},
+    "es": {"version": "versión", "stage": "Etapa", "audits": "auditorías {n} de {m}", "last": "Última auditoría",
+           "fid": "Fidelidad", "lint": "Lint", "notes": "Notas de entrega", "not_written": "aún no escritas",
+           "extra": "Auditoría extra", "questions": "Dudas para ti", "not_audited": "— (aún sin auditar)",
+           "supported": "respaldadas", "n_not_audited": "sin auditar", "this_text": "auditado este mismo texto",
+           "before_fixes": "calculada antes de las correcciones posteriores (sin re-auditar)",
+           "lint_fmt": "{e} errores, {w} avisos", "approved": "APROBADO", "rejected": "RECHAZADO",
+           "offer": ("La fidelidad {p} % está por debajo del {u} %: ofrece al usuario UNA auditoría más ({kind}, "
+                     "recomendada) después de aplicar las correcciones. Pregunta antes. Si dice que sí: `{cmd}`"),
+           "full": "completa", "delta": "parcial, solo de lo corregido",
+           "head": "| Video | Versión | Etapa | Última auditoría | Fidelidad | Lint | Dudas abiertas | ¿Auditoría extra? |",
+           "offer_short": "ofrecer", "foot": "\\* calculada antes de correcciones posteriores que no se re-auditaron."},
+}
+
+
+def _t():
+    try:
+        import config as CFG
+        return TXT.get(CFG.language(), TXT["en"])
+    except Exception:  # noqa: BLE001
+        return TXT["en"]
+
 
 def _etapa_txt(et):
     t = et.get("etapa", "?")
+    if _t() is TXT["es"]:
+        return t  # the status tools produce the stage text in Spanish
     for es, en in _ETAPA_EN:
         t = t.replace(es, en)
     return t
 
 
+def _ver_txt(v):
+    L = _t()
+    return (v or "—").replace("APPROVED", L["approved"]).replace("REJECTED", L["rejected"])
+
+
 def _fid_txt(f):
+    L = _t()
     if not f or f.get("pct") is None:
-        return "— (not audited yet)"
-    txt = f"{f['pct']} % ({f['respaldadas']}/{f['evaluadas']} supported"
+        return L["not_audited"]
+    txt = f"{f['pct']} % ({f['respaldadas']}/{f['evaluadas']} {L['supported']}"
     if f.get("no_auditadas"):
-        txt += f", {f['no_auditadas']} not audited"
+        txt += f", {f['no_auditadas']} {L['n_not_audited']}"
     txt += ")"
-    return txt + (" · audited this exact text" if f.get("auditada") else " · computed before the later fixes (not re-audited)")
+    return txt + " · " + (L["this_text"] if f.get("auditada") else L["before_fixes"])
 
 
 def _lint_txt(d):
     if not d:
         return "—"
     e, w = d.get("errores", d.get("errors", 0)), d.get("avisos", d.get("warnings", 0))
-    return f"{e} errors, {w} warnings"
+    return _t()["lint_fmt"].format(e=e, w=w)
 
 
 def oferta(pid, d):
@@ -92,42 +134,43 @@ def oferta(pid, d):
     umbral = int(CFG.audit("offer_extra_below"))
     if f["pct"] >= umbral:
         return ""
+    L = _t()
     n, mx = et.get("iter", 0), et.get("max", C.MAX_ITER)
     modo = "COMPLETA" if f["pct"] < 60 else "DELTA"
     forzar = "CICLO_FORZAR=1 " if n >= mx else ""
     cmd = f"{forzar}CICLO_MODO={modo} python3 tools/ciclo.py brief {pid} {n + 1}"
-    return (f"Fidelity {f['pct']} % is below {umbral} %: offer the user ONE more audit "
-            f"({'a full audit' if modo == 'COMPLETA' else 'a delta check of what was fixed'}, recommended) after applying the fixes. "
-            f"Ask first. If yes: `{cmd}`")
+    return L["offer"].format(p=f["pct"], u=umbral, kind=L["full"] if modo == "COMPLETA" else L["delta"], cmd=cmd)
 
 
 def tarjeta(pid):
+    L = _t()
     d = datos(pid)
     et = d["etapa"]
-    lines = [f"**{pid}** · version v{d['version']}",
-             f"- Stage: {_etapa_txt(et)} (audits {et.get('iter', 0)} of {et.get('max', C.MAX_ITER)})",
-             f"- Last audit: {d['veredicto'] or '—'}",
-             f"- Fidelity: {_fid_txt(d['fid'])}",
-             f"- Lint: {_lint_txt(d['lint'])}",
-             f"- Delivery notes: {'evidencia/' + pid + '/entrega.md' if d['entrega'] else 'not written yet'}"]
+    lines = [f"**{pid}** · {L['version']} v{d['version']}",
+             f"- {L['stage']}: {_etapa_txt(et)} ({L['audits'].format(n=et.get('iter', 0), m=et.get('max', C.MAX_ITER))})",
+             f"- {L['last']}: {_ver_txt(d['veredicto'])}",
+             f"- {L['fid']}: {_fid_txt(d['fid'])}",
+             f"- {L['lint']}: {_lint_txt(d['lint'])}",
+             f"- {L['notes']}: {'evidencia/' + pid + '/entrega.md' if d['entrega'] else L['not_written']}"]
     extra = oferta(pid, d)
     if extra:
-        lines.append(f"- Extra audit: {extra}")
+        lines.append(f"- {L['extra']}: {extra}")
     if d["pendientes"]:
-        lines.append("- Questions for you:")
+        lines.append(f"- {L['questions']}:")
         lines += [f"  - {e.get('id', '')}: {e.get('pregunta', e.get('texto', ''))}" for e in d["pendientes"]]
     return "\n".join(lines)
 
 
 def tabla(pids):
-    out = ["| Video | Version | Stage | Last audit | Fidelity | Lint | Open questions | Extra audit? |", "|---|---|---|---|---|---|---|---|"]
+    L = _t()
+    out = [L["head"], "|---|---|---|---|---|---|---|---|"]
     for pid in pids:
         d = datos(pid)
         f = d["fid"]
         fid = "—" if not f or f.get("pct") is None else f"{f['pct']} %" + ("" if f.get("auditada") else "*")
-        out.append(f"| {pid} | v{d['version']} | {_etapa_txt(d['etapa'])} | {d['veredicto'] or '—'} | {fid} | "
-                   f"{_lint_txt(d['lint'])} | {len(d['pendientes'])} | {'offer' if oferta(pid, d) else '—'} |")
-    out.append("\n\\* computed before later fixes that were not re-audited.")
+        out.append(f"| {pid} | v{d['version']} | {_etapa_txt(d['etapa'])} | {_ver_txt(d['veredicto'])} | {fid} | "
+                   f"{_lint_txt(d['lint'])} | {len(d['pendientes'])} | {L['offer_short'] if oferta(pid, d) else '—'} |")
+    out.append("\n" + L["foot"])
     return "\n".join(out)
 
 

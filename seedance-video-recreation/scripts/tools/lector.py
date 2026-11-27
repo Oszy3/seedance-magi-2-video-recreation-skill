@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Lector ciego (R124): un agente barato lee SOLO el bloque del prompt (sin video, sin evidencia, sin notas) y contesta un
-cuestionario fijo sobre la escena que dibujaría. Se compara con la capa A de la ficha: si «dibuja otra cocina», el prompt se
-corrige antes de gastar una auditoría de Opus. Simula cómo lo leerá Seedance sin gastar créditos de Higgsfield.
+"""Blind reader (R124): a cheap agent reads ONLY the prompt block (no video, no evidence, no notes) and answers a fixed
+questionnaire about the scene it would draw. The answers are compared with layer A of the scene sheet: if it "draws a
+different kitchen", the prompt is fixed before spending an Opus audit. It simulates how Seedance will read the prompt
+without spending Higgsfield credits.
 
-Uso:
-  py tools/lector.py brief <id>      escribe evidencia/<id>/lector/encargo.txt (con el prompt dentro) y muestra cómo lanzarlo
-  py tools/lector.py comparar <id>   recuerda qué comparar (ficha A vs lector/respuestas.md) y lista las palabras dudosas del lector
+Usage:
+  py tools/lector.py brief <id>      writes evidencia/<id>/lector/encargo.txt (with the prompt inside) and shows how to launch it
+  py tools/lector.py comparar <id>   reminds what to compare (sheet A vs lector/respuestas.md) and lists the reader's doubtful words
 """
 import os, re, sys
 
@@ -14,26 +15,26 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import lint_prompt as LP  # noqa: E402
 
-CUESTIONARIO = """Eres un LECTOR CIEGO. Vas a leer un prompt de video (en inglés) y a contar qué escena dibujarías con él, como lo haría un
-generador de video que NO ha visto el original. Reglas estrictas:
-- Solo cuentas con el texto de abajo. NO abras ningún archivo, NO busques el video ni la carpeta del proyecto, NO uses herramientas
-  salvo Write para guardar tu respuesta en: {salida}
-- No corrijas ni mejores el prompt. Di qué entenderías TAL CUAL; donde tengas que inventar algo, dilo.
-- Responde en español, breve (máx. ~70 líneas), con este formato exacto:
+CUESTIONARIO = """You are a BLIND READER. You will read a video prompt (in English) and describe the scene you would draw from it, as a
+video generator that has NOT seen the original would. Strict rules:
+- You only have the text below. Do NOT open any file, do NOT look for the video or the project folder, do NOT use tools
+  except Write to save your answer to: {salida}
+- Do not correct or improve the prompt. Say what you would understand AS WRITTEN; where you have to invent something, say so.
+- Answer in English, briefly (max ~70 lines), in exactly this format (keep the numbers; they are parsed):
 
-1. CÁMARA: dónde está físicamente (¿pegada a qué?, ¿a qué altura?, ¿qué queda cerca del lente?, ¿distancia a la persona principal?, fija o en mano).
-2. PLANO CENITAL: dibujo ASCII visto desde arriba con la cámara, cada persona y los muebles/objetos clave.
-3. INVENTARIO: cuántos de cada objeto dibujarías (número exacto). Marca con «?» todo lo que pudiera leerse como más o menos unidades.
-4. PRIMER FOTOGRAMA (0.0 s): qué se ve y qué ya está en movimiento.
-5. RITMO: por ventana del Timeline, ¿la acción ya está en marcha o la persona espera quieta? ¿velocidad calmada, normal o rápida?
-6. CAUSA: para cada acción física, ¿es intencional, accidental o reacción?, ¿quién la causa?, ¿con qué mano?, ¿cómo termina el objeto?
-7. EMOCIÓN: por persona, al inicio y al final (0 neutra … 4 exagerada).
-8. PALABRAS DUDOSAS: frases o palabras que admiten dos lecturas distintas (cita literal) y las dos lecturas.
-9. TUVE QUE INVENTAR: lo que el texto no dice y tuviste que rellenar para poder dibujar la escena.
+1. CAMERA: where it is physically (attached to what? at what height? what is close to the lens? distance to the main person? fixed or handheld).
+2. OVERHEAD PLAN: ASCII drawing seen from above with the camera, each person and the key furniture/objects.
+3. INVENTORY: how many of each object you would draw (exact number). Mark with "?" anything that could be read as more or fewer units.
+4. FIRST FRAME (0.0 s): what is visible and what is already moving.
+5. PACE: per Timeline window, is the action already under way or is the person waiting still? Calm, normal or fast speed?
+6. CAUSE: for each physical action, is it intentional, accidental or a reaction? Who causes it? With which hand? How does the object end up?
+7. EMOTION: per person, at the start and at the end (0 neutral ... 4 exaggerated).
+8. DOUBTFUL WORDS: phrases or words that allow two different readings (literal quote) and the two readings.
+9. WHAT I HAD TO INVENT: what the text does not say and you had to fill in to be able to draw the scene.
 
-===== PROMPT (lo único que puedes usar) =====
+===== PROMPT (the only thing you may use) =====
 {prompt}
-===== FIN DEL PROMPT =====
+===== END OF PROMPT =====
 """
 
 
@@ -48,27 +49,27 @@ def brief(pid):
     os.makedirs(d, exist_ok=True)
     enc, sal = os.path.join(d, "encargo.txt"), os.path.join(d, "respuestas.md")
     open(enc, "w", encoding="utf-8").write(CUESTIONARIO.format(salida=sal, prompt=block))
-    print(f"ENCARGO → {enc}")
-    print(f"Lanzar: Agent(subagent_type=general-purpose, model=sonnet, prompt=«Tu encargo está en {enc}. Léelo y sigue sus reglas al pie de la letra; no abras nada más.»)")
-    print(f"Después: py tools/lector.py comparar {pid}")
+    print(f"BRIEF → {enc}")
+    print(f"Launch: Agent(subagent_type=general-purpose, model=sonnet, prompt=\"Your brief is in {enc}. Read it and follow its rules to the letter; open nothing else.\")")
+    print(f"Then: py tools/lector.py comparar {pid}")
 
 
 def comparar(pid):
     resp = os.path.join(carpeta(pid), "respuestas.md")
     ficha = os.path.join(ROOT, "evidencia", pid, "ficha-escena.md")
     if not os.path.exists(resp):
-        sys.exit(f"falta {resp}: lanza al lector con el encargo")
+        sys.exit(f"{resp} is missing: launch the reader with the brief")
     t = open(resp, encoding="utf-8").read()
-    print("COMPARAR a mano (ficha A1/A2/A3/A4/A5/A7 contra las respuestas del lector):")
-    print(f"  ficha:     {ficha}\n  lector:    {resp}")
-    for n, nombre in (("1", "cámara"), ("2", "plano"), ("3", "inventario"), ("4", "primer fotograma"), ("5", "ritmo"), ("6", "causa de cada acción")):
-        print(f"  [{n}] {nombre}: ¿coincide con la ficha?  SI / NO → si NO, corregir el prompt (no la ficha) y repetir el lector")
+    print("COMPARE by hand (sheet A1/A2/A3/A4/A5/A7 against the reader's answers):")
+    print(f"  sheet:     {ficha}\n  reader:    {resp}")
+    for n, nombre in (("1", "camera"), ("2", "plan"), ("3", "inventory"), ("4", "first frame"), ("5", "pace"), ("6", "cause of each action")):
+        print(f"  [{n}] {nombre}: does it match the sheet?  YES / NO -> if NO, fix the prompt (not the sheet) and repeat the reader")
     dudas = re.findall(r"(?ms)^8\..*?(?=^9\.|\Z)", t)
     if dudas:
-        print("\nPALABRAS DUDOSAS que marcó el lector:\n" + dudas[0].strip())
+        print("\nDOUBTFUL WORDS flagged by the reader:\n" + dudas[0].strip())
     inv = re.findall(r"(?ms)^9\..*", t)
     if inv:
-        print("\nLO QUE TUVO QUE INVENTAR:\n" + inv[0].strip())
+        print("\nWHAT THE READER HAD TO INVENT:\n" + inv[0].strip())
 
 
 if __name__ == "__main__":

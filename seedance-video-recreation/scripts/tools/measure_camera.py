@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Mide el movimiento de CÁMARA de un video (paneo, inclinación, zoom) con numpy + PIL.
+"""Measures a video's CAMERA movement (pan, tilt, zoom) with numpy + PIL.
 
-Uso:  python3 tools/measure_camera.py <video> <id> [--fps 10] [--out evidencia]
-Escribe evidencia/<id>/camera.txt: por intervalo, desplazamiento horizontal/vertical del encuadre
-(en % del ancho/alto; + = la escena se mueve a la derecha/abajo en el cuadro, es decir la cámara gira
-a la IZQUIERDA/arriba) y factor de zoom acumulado (>1 = acercamiento, <1 = alejamiento).
-Es una estimación global (correlación de fase + búsqueda de escala): las personas en movimiento la
-ensucian; mira la columna de confianza (0-1). Es evidencia orientativa, contrástala con 2-3 recortes.
+Usage:  python3 tools/measure_camera.py <video> <id> [--fps 10] [--out evidencia]
+Writes evidencia/<id>/camera.txt: per interval, horizontal/vertical shift of the frame (in % of the width/height;
++ = the scene moves right/down in the frame, i.e. the camera turns LEFT/up) and accumulated zoom factor (>1 = closer, <1 = farther).
+It is a global estimate (phase correlation + scale search): moving people dirty it; look at the confidence column (0-1).
+It is rough evidence: check it against 2-3 crops.
 """
 import argparse, os, subprocess, sys
 import numpy as np
@@ -55,7 +54,7 @@ def step(a, b):
         dx, dy, c = pcorr(a, rescale(b, s))
         if best is None or c > best[3]:
             best = (dx, dy, s, c)
-    return best  # b escalada por s se alinea con a desplazada (dx,dy)
+    return best  # b scaled by s aligns with a shifted by (dx,dy)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -65,9 +64,9 @@ def main():
     a = ap.parse_args()
     fr = frames(a.video, a.fps)
     if len(fr) < 2:
-        sys.exit("Muy pocos fotogramas")
-    # Superposiciones fijas (subtítulos, marcas de agua) engañan a la correlación: se enmascaran los píxeles
-    # casi inmóviles en todo el video si ocupan poca superficie (si la cámara está fija, todo es estático: no se enmascara).
+        sys.exit("Too few frames")
+    # Fixed overlays (subtitles, watermarks) fool the correlation: pixels that stay almost still across the whole video are masked
+    # if they cover little area (if the camera is fixed, everything is static: nothing is masked).
     static = fr.std(axis=0) < 2.0
     masked = 0.0
     if 0 < static.mean() < 0.25:
@@ -78,18 +77,18 @@ def main():
     rows = [(0.0, 0.0, 0.0, 1.0, 1.0)]
     for i in range(1, len(fr)):
         dx, dy, s, c = step(fr[i - 1], fr[i])
-        # convención verificada con el video 1 (zoom out ~x2 a 2.6-4.1 s; pan izq. 0-4 s; pan dcha. 5.2-6.5 s)
+        # convention verified on a test video (zoom out ~x2, pan left, then pan right)
         zoom /= s
         px -= dx / W * 100
         py -= dy / H * 100
         rows.append((i / a.fps, px, py, zoom, c))
     out = os.path.join(a.out, a.video_id)
     os.makedirs(out, exist_ok=True)
-    lines = ["Movimiento de cámara estimado (global). t=segundos; pan_x/pan_y = desplazamiento acumulado de la escena en % del",
-             "ancho/alto (pan_x>0: la escena se mueve a la derecha del cuadro = la cámara gira a la izquierda; pan_y>0: escena baja =",
-             "cámara inclina arriba); zoom = factor acumulado respecto a t=0 (<1 aleja, >1 acerca); conf = confianza media del intervalo (0-1).",
-             "ORIENTATIVO: las personas en movimiento lo ensucian. Contrasta con recortes de un objeto fijo.", "",
-             f"(píxeles estáticos enmascarados: {masked*100:.0f}%)" if masked else "(sin superposición estática detectada)",
+    lines = ["Estimated camera movement (global). t=seconds; pan_x/pan_y = accumulated shift of the scene in % of the",
+             "width/height (pan_x>0: the scene moves right in the frame = the camera turns left; pan_y>0: scene moves down =",
+             "camera tilts up); zoom = accumulated factor relative to t=0 (<1 farther, >1 closer); conf = mean confidence of the interval (0-1).",
+             "ROUGH GUIDE: moving people dirty it. Check against crops of a fixed object.", "",
+             f"(static pixels masked: {masked*100:.0f}%)" if masked else "(no static overlay detected)",
              "   t(s)   pan_x%   pan_y%   zoom    conf"]
     step_s = 0.5
     last = -1

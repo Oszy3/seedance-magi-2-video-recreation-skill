@@ -32,6 +32,7 @@ cp references/reglas-vigentes.md references/reglas-compactas.md references/proce
 mkdir -p "$P/.claude/agents" && cp agents/*.md "$P/.claude/agents/"
 cp "$P/model.example.json" "$P/model.json"; cp "$P/project.example.json" "$P/project.json"
 printf "evidencia/\nmodel.json\nproject.json\n*.mp4\n" >> "$P/.gitignore"
+python3 -m pip install -r "$P/tools/requirements.txt"
 ```
 
 Windows (PowerShell):
@@ -43,6 +44,7 @@ Copy-Item references\reglas-vigentes.md, references\reglas-compactas.md, referen
 New-Item -ItemType Directory -Force "$P\.claude\agents" | Out-Null
 Copy-Item agents\*.md "$P\.claude\agents"
 Copy-Item "$P\model.example.json" "$P\model.json"; Copy-Item "$P\project.example.json" "$P\project.json"
+py -m pip install -r "$P\tools\requirements.txt"
 ```
 
 On Windows use `py` instead of `python3` and set `$env:PYTHONUTF8="1"`.
@@ -57,6 +59,6 @@ Check the setup: `python3 -m unittest discover -s tests -t .` (all tests should 
 
 ## Values to review
 
-- `project.json`: number of audits, auditor model and effort, spot-audit model, videos in parallel, longest clip (see `usage-and-plans.md`).
+- `project.json`: working language (`user_language`: `en`, `es`…), number of audits, auditor model and effort, spot-audit model, videos in parallel, longest clip (see `usage-and-plans.md`).
 - `tools/resultados.py`: folder where your generated videos are downloaded (default `~/Downloads`).
 - `CLAUDE.md`: your language and how you commit.

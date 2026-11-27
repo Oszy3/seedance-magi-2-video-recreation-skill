@@ -54,11 +54,11 @@ class Ficha(unittest.TestCase):
 
     def test_capa_b_sin_numeros(self):
         pr = self._validar(BUENA + "2. La mesa ocupa el 57 % del alto.\n")
-        self.assertTrue(any("capa B" in x for x in pr))
+        self.assertTrue(any("layer B" in x for x in pr))
 
     def test_medida_que_no_concuerda_sin_resolver(self):
         pr = self._validar(BUENA.replace("| mesa | caja | rejilla | SI | |", "| mesa | caja | rejilla | NO | |"))
-        self.assertTrue(any("NO concuerda" in x for x in pr))
+        self.assertTrue(any("does NOT agree" in x for x in pr))
 
 
 if __name__ == "__main__":

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Validador DETERMINISTA de prompts de recreación (no sustituye a la auditoría visual).
+"""DETERMINISTIC validator for recreation prompts (it does not replace the visual audit).
 
-Uso:  python3 tools/lint_prompt.py <id> [--prompt ruta.md] [--json]
-Lee  prompts/<id>.md  (bloque entre ``` del apartado "## Prompt" y el resto del archivo),
-     evidencia/<id>/meta.json, transcript.txt y, si existen, estos archivos de apoyo:
-       forbid.txt           regex (una por línea) que NO deben aparecer en todo el .md (restos tras un cambio)
-       adaptaciones.txt     «original => adaptado»  (diálogo adaptado por R14, p. ej. fucking => seriously)
-       palabras-permitidas.txt palabras de filtro que el usuario ordena dejar (E8 pasa a aviso)
-       citas-permitidas.txt textos entre comillas permitidos que no son diálogo (p. ej. el título de una diapositiva)
-       ignorar-transcripcion.txt frases de la transcripción que son alucinaciones de Whisper (una por línea; no se modifica transcript.txt)
-Sale con código 1 si hay ERRORES. Solo comprueba lo verificable por reglas; NO evalúa fidelidad visual.
+Usage:  python3 tools/lint_prompt.py <id> [--prompt path.md] [--json]
+Reads  prompts/<id>.md  (the block between ``` in the "## Prompt" section, plus the rest of the file),
+       evidencia/<id>/meta.json, transcript.txt and, if present, these support files:
+       forbid.txt              regexes (one per line) that must NOT appear anywhere in the .md (leftovers after a change)
+       adaptaciones.txt        "original => adapted" (dialogue adapted per R14, e.g. fucking => seriously)
+       palabras-permitidas.txt filter words the user orders to keep (E8 becomes a warning)
+       citas-permitidas.txt    quoted texts that are allowed and are not dialogue (e.g. a slide title)
+       ignorar-transcripcion.txt transcript phrases that are Whisper hallucinations (one per line; transcript.txt is not modified)
+Exits with code 1 if there are ERRORS. It only checks what rules can verify; it does NOT judge visual fidelity.
 """
 import argparse, json, os, re, sys, difflib
 
@@ -30,19 +30,19 @@ STYLE = "Natural color grading, no filter, consistent lighting."
 AVOID = ("Avoid: no text overlay, no subtitles, no watermark, no brand logos, no readable text, no scene change, "
          "no distorted hands or fingers, no extra fingers, no warping background")
 AVOID_ALT = AVOID.replace("no readable text", "no other readable text")
-# Variante con corte duro pedido por el usuario (lote 14, 7-nov): «no change of location» en vez de «no scene change»
+# Variant with a hard cut ordered by the user: "no change of location" instead of "no scene change"
 AVOID_CORTE = AVOID.replace("no scene change", "no change of location")
 AVOID_CORTE_ALT = AVOID_CORTE.replace("no readable text", "no other readable text")
-# Variante sin cambio de lugar prohibido (lote 19, 14-nov): el usuario pide que el video cambie de sitio; se quita «no scene change»
+# Variant without the scene-change ban: the user wants the video to change location, so "no scene change" is removed
 AVOID_SINCAMBIO = AVOID.replace("no scene change, ", "")
 AVOID_SINCAMBIO_ALT = AVOID_SINCAMBIO.replace("no readable text", "no other readable text")
-# Variante con marcas pedidas por el usuario (lote 18, 12-nov): «no other brand logos» (se conserva la marca/logo visible del original)
+# Variant with brands ordered by the user: "no other brand logos" (the original's visible brand/logo is kept)
 AVOID_MARCA = AVOID.replace("no brand logos", "no other brand logos")
 AVOID_MARCA_ALT = AVOID_MARCA.replace("no readable text", "no other readable text")
-# Variante marca + corte duro (lote 18 v10, 14-nov): «no other brand logos» y «no change of location»
+# Variant brand + hard cut: "no other brand logos" and "no change of location"
 AVOID_MARCA_CORTE = AVOID_MARCA.replace("no scene change", "no change of location")
 AVOID_MARCA_CORTE_ALT = AVOID_MARCA_CORTE.replace("no readable text", "no other readable text")
-# Variante con texto en pantalla pedido por el usuario (lote 19 v74, 20-nov): se quita «no text overlay, no subtitles» y queda «no other readable text»
+# Variant with on-screen text ordered by the user: "no text overlay, no subtitles" is removed and "no other readable text" remains
 AVOID_TEXTO = AVOID.replace("no text overlay, no subtitles, ", "").replace("no readable text", "no other readable text")
 MARKERS = ["Vertical 9:16", "Reference images:", "Setting:", "Critical blocking:", "Order:", "Gaze:",
            "Expression:", "Tone:", "Timeline:", "Camera:", "Audio:", "Natural color grading", "Avoid:"]
@@ -102,39 +102,39 @@ def lint(pid, prompt_path=None, root="."):
     pp = prompt_path or os.path.join(root, "prompts", f"{pid}.md")
     md = load(pp)
     if not md:
-        return [("E0", "ERROR", f"No existe {pp}")]
+        return [("E0", "ERROR", f"{pp} does not exist")]
     block = extract_block(md)
     ev = os.path.join(root, "evidencia", pid)
     meta = json.loads(load(os.path.join(ev, "meta.json"), "{}") or "{}")
     dur_src = float(meta.get("duration_s", 0) or 0)
 
-    # --- estructura (R7, R24)
+    # --- structure (R7, R24)
     pos, last = [], -1
     for mk in MARKERS:
         i = block.find(mk, last + 1)
         if i < 0:
-            add("E1", "ERROR", f"Falta o está fuera de orden la sección «{mk}» (R7)")
+            add("E1", "ERROR", f"Section «{mk}» is missing or out of order (R7)")
         else:
             last = i
     if STYLE not in block:
-        add("E1", "ERROR", f"Falta la línea de estilo «{STYLE}» (R24)")
+        add("E1", "ERROR", f"The style line «{STYLE}» is missing (R24)")
     final = [l for l in block.strip().splitlines() if l.strip()][-1].strip()
     if final not in (AVOID, AVOID_ALT, AVOID_CORTE, AVOID_CORTE_ALT, AVOID_MARCA, AVOID_MARCA_ALT, AVOID_SINCAMBIO, AVOID_SINCAMBIO_ALT, AVOID_MARCA_CORTE, AVOID_MARCA_CORTE_ALT, AVOID_TEXTO):
-        add("E1", "ERROR", "La última línea no es el «Avoid:» estándar (R24)")
+        add("E1", "ERROR", "The last line is not the standard «Avoid:» line (R24)")
     elif final in (AVOID_CORTE, AVOID_CORTE_ALT):
-        add("E1", "AVISO", "Avoid con «no change of location» en vez de «no scene change» (corte duro pedido por el usuario, lote 14)")
+        add("E1", "AVISO", "Avoid uses «no change of location» instead of «no scene change» (hard cut ordered by the user)")
     elif final in (AVOID_SINCAMBIO, AVOID_SINCAMBIO_ALT):
-        add("E1", "AVISO", "Avoid sin «no scene change» (el usuario pide un cambio de lugar, lote 19)")
+        add("E1", "AVISO", "Avoid without «no scene change» (the user asks for a change of location)")
     elif final == AVOID_TEXTO:
-        add("E1", "AVISO", "Avoid sin «no text overlay, no subtitles» (el usuario pide que el texto en pantalla se genere en este video)")
+        add("E1", "AVISO", "Avoid without «no text overlay, no subtitles» (the user wants on-screen text generated in this video)")
     elif final == AVOID_ALT:
-        add("E1", "AVISO", "Avoid con «no other readable text» (excepción del usuario a R14)")
+        add("E1", "AVISO", "Avoid with «no other readable text» (user exception to R14)")
     elif final in (AVOID_MARCA_CORTE, AVOID_MARCA_CORTE_ALT):
-        add("E1", "AVISO", "Avoid con «no other brand logos» y «no change of location» (marcas y cortes duros pedidos por el usuario)")
+        add("E1", "AVISO", "Avoid with «no other brand logos» and «no change of location» (brands and hard cuts ordered by the user)")
     elif final in (AVOID_MARCA, AVOID_MARCA_ALT):
-        add("E1", "AVISO", "Avoid con «no other brand logos» (marcas pedidas por el usuario, lote 18)")
+        add("E1", "AVISO", "Avoid with «no other brand logos» (brands ordered by the user)")
 
-    # --- duración (R5)
+    # --- duration (R5)
     m = re.search(r"(\d+(?:\.\d+)?) seconds long", block)
     declared = float(m[1]) if m else None
     expected = None
@@ -147,50 +147,50 @@ def lint(pid, prompt_path=None, root="."):
     if dur_src:
         expected = min(tope, int(dur_src + 0.5)) if dur_src < tope else tope
     if declared is None:
-        add("E2", "ERROR", "No dice «N seconds long» (R5)")
+        add("E2", "ERROR", "It does not say «N seconds long» (R5)")
     else:
         if declared > tope:
-            add("E2", "ERROR", f"Duración declarada {declared:g} s > {tope} s (R5)")
-        redondeo_arriba = dur_src and declared == tope and int(dur_src) + 1 == tope  # duracion-autorizada.txt = duración redondeada hacia arriba, por orden expresa del usuario (lote21-v8-r, 26-nov)
+            add("E2", "ERROR", f"Declared duration {declared:g} s > {tope} s (R5)")
+        redondeo_arriba = dur_src and declared == tope and int(dur_src) + 1 == tope  # duracion-autorizada.txt = duration rounded up, by the user's express order
         if expected and abs(declared - expected) > 0.01 and not redondeo_arriba:
-            add("E2", "ERROR", f"Duración declarada {declared:g} s; el original dura {dur_src:.2f} s (se espera {expected} s) (R5)")
+            add("E2", "ERROR", f"Declared duration {declared:g} s; the original lasts {dur_src:.2f} s ({expected} s expected) (R5)")
     D = declared or expected or 7
 
-    # --- referencias temporales fuera de la duración
+    # --- time references beyond the duration
     for mt in re.finditer(r"\b(\d+(?:\.\d+)?)s\b", block):
         if re.search(r"(their |mid-|late |early |his |her |in the )$", block[max(0, mt.start() - 8):mt.start()], re.I):
-            continue  # décadas de edad («in their 20s», «mid-20s»)
+            continue  # age decades ("in their 20s", "mid-20s")
         if float(mt[1]) > D + 0.05:
             ln = block[:mt.start()].count("\n") + 1
-            add("E3", "ERROR", f"Tiempo «{mt[0]}» (línea {ln} del bloque) excede la duración de {D:g} s")
+            add("E3", "ERROR", f"Time «{mt[0]}» (block line {ln}) exceeds the duration of {D:g} s")
 
-    # --- ventanas de la línea de tiempo
+    # --- timeline windows
     wins = []
     for i, l in enumerate(block.splitlines()):
         mw = re.match(r"^\s*(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)s:\s*(.*)$", l)
         if mw:
             wins.append((float(mw[1]), float(mw[2]), mw[3], i))
     if not wins:
-        add("E4", "ERROR", "No se encontraron ventanas «a-bs:» en el Timeline")
+        add("E4", "ERROR", "No «a-bs:» windows found in the Timeline")
     else:
         if abs(wins[0][0]) > 0.01:
-            add("E4", "ERROR", f"El Timeline empieza en {wins[0][0]:g} s, no en 0.0")
+            add("E4", "ERROR", f"The Timeline starts at {wins[0][0]:g} s, not at 0.0")
         if abs(wins[-1][1] - D) > 0.05:
-            add("E4", "ERROR", f"El Timeline termina en {wins[-1][1]:g} s; la duración es {D:g} s")
+            add("E4", "ERROR", f"The Timeline ends at {wins[-1][1]:g} s; the duration is {D:g} s")
         for a, b in zip(wins, wins[1:]):
             if b[0] < a[0]:
-                add("E4", "ERROR", f"Ventanas fuera de orden: {a[0]:g}-{a[1]:g} y {b[0]:g}-{b[1]:g}")
+                add("E4", "ERROR", f"Windows out of order: {a[0]:g}-{a[1]:g} and {b[0]:g}-{b[1]:g}")
             elif b[0] - a[1] > 0.05:
-                add("E4", "AVISO", f"Hueco sin cubrir entre {a[1]:g} s y {b[0]:g} s")
+                add("E4", "AVISO", f"Uncovered gap between {a[1]:g} s and {b[0]:g} s")
             elif a[1] - b[0] > 0.25:
-                add("E4", "AVISO", f"Ventanas solapadas {a[0]:g}-{a[1]:g} / {b[0]:g}-{b[1]:g} ({a[1]-b[0]:.2f} s)")
+                add("E4", "AVISO", f"Overlapping windows {a[0]:g}-{a[1]:g} / {b[0]:g}-{b[1]:g} ({a[1]-b[0]:.2f} s)")
         for a in wins:
             if a[1] <= a[0]:
-                add("E4", "ERROR", f"Ventana invertida {a[0]:g}-{a[1]:g}")
+                add("E4", "ERROR", f"Inverted window {a[0]:g}-{a[1]:g}")
 
-    # --- diálogo vs transcripción
+    # --- dialogue vs transcript
     sents = sentences(load(os.path.join(ev, "transcript.txt")))
-    # alucinaciones de Whisper declaradas por el generador (ignorar-transcripcion.txt: una frase por línea; la evidencia NO se toca)
+    # Whisper hallucinations declared by the generator (ignorar-transcripcion.txt: one phrase per line; the evidence is NOT touched)
     ign = [norm(x) for x in lines_of(os.path.join(ev, "ignorar-transcripcion.txt"))]
     if ign:
         sents = [x for x in sents if norm(x[2]) not in ign]
@@ -214,96 +214,96 @@ def lint(pid, prompt_path=None, root="."):
             t = adapted(text)
             hit = [q for q in wquotes if t in norm(q[2]) or difflib.SequenceMatcher(None, t, norm(q[2])).ratio() >= 0.85]
             if not hit:
-                add("E5", "ERROR", f"Frase del audio sin tratar en el Timeline: «{text}» ({ss:.2f}-{se:.2f} s)")
+                add("E5", "ERROR", f"Audio phrase not handled in the Timeline: «{text}» ({ss:.2f}-{se:.2f} s)")
                 continue
             if not any(q[0] - 0.35 <= ss <= q[1] + 0.35 for q in hit):
                 w = ", ".join(f"{q[0]:g}-{q[1]:g}" for q in hit)
-                add("E5", "ERROR", f"La frase «{text}» empieza a {ss:.2f} s pero está en la(s) ventana(s) {w} s")
+                add("E5", "ERROR", f"The phrase «{text}» starts at {ss:.2f} s but is in window(s) {w} s")
         for (s, e, q) in wquotes:
             nq = norm(q)
             if nq in allowed:
                 continue
             if not any(adapted(t[2]) in nq or nq in adapted(t[2]) or
                        difflib.SequenceMatcher(None, adapted(t[2]), nq).ratio() >= 0.75 for t in sents):
-                add("E5", "ERROR", f"Cita en {s:g}-{e:g} s que no está en la transcripción (¿diálogo inventado?): «{q}»")
+                add("E5", "ERROR", f"Quote at {s:g}-{e:g} s that is not in the transcript (invented dialogue?): «{q}»")
     else:
         for (s, e, q) in wquotes:
             if norm(q) not in allowed:
-                add("E5", "AVISO", f"Hay texto entre comillas en {s:g}-{e:g} s pero la transcripción no tiene diálogo: «{q}»")
+                add("E5", "AVISO", f"There is quoted text at {s:g}-{e:g} s but the transcript has no dialogue: «{q}»")
 
-    # --- reglas literales
+    # --- literal rules
     paras = [p for p in re.split(r"\n\s*\n", block)]
     mp = [p for p in paras if FORMULA and FORMULA[:24] in p]
-    suave = load(os.path.join(ev, "formula-suave.txt"), "").strip()  # excepción del usuario a R9 para este video (E31)
+    suave = load(os.path.join(ev, "formula-suave.txt"), "").strip()  # per-video body sentence chosen by the user (replaces model.json body_formula for this video; must be non-sexual, R148)
     if suave:
         mp = [p for p in paras if suave in p]
-        add("E6", "AVISO", "R9: fórmula corporal suave de E31 permitida por excepción del usuario (formula-suave.txt)")
+        add("E6", "AVISO", "R9: this video uses the body sentence the user chose for it (formula-suave.txt)")
         if suave not in block:
-            add("E6", "ERROR", "Falta la fórmula corporal suave declarada en formula-suave.txt")
+            add("E6", "ERROR", "The body sentence declared in formula-suave.txt is missing")
     elif FORMULA and FORMULA not in block:
-        add("E6", "ERROR", "Falta la fórmula corporal literal (R9)")
+        add("E6", "ERROR", "The literal body formula is missing (R9)")
     if FORMULA and not mp:
-        add("E6", "ERROR", "No hay párrafo de la modelo con la fórmula (R8/R9)")
+        add("E6", "ERROR", "There is no model paragraph with the formula (R8/R9)")
     elif mp:
         age = re.search(r"about (\d+)", mp[0])
         if EDAD and (not age or age[1] != EDAD):
-            add("E6", "ERROR", f"Edad de la modelo: «{age[0] if age else 'no indicada'}»; debe ser «about {EDAD}» (R8)")
+            add("E6", "ERROR", f"Model age: «{age[0] if age else 'not given'}»; it must be «about {EDAD}» (R8)")
     if NAILS and NAILS not in block:
-        add("E6", "ERROR", f"Falta «{NAILS}» (R8)")
+        add("E6", "ERROR", f"«{NAILS}» is missing (R8)")
     if re.search(r"tattoo|tatuaj", md, re.I):
-        add("E7", "ERROR", "Se menciona «tattoo/tatuaje» (R12: nunca mencionar tatuajes)")
+        add("E7", "ERROR", "«tattoo/tatuaje» is mentioned (R12: never mention tattoos)")
     audio = [p for p in paras if p.strip().startswith("Audio:")]
-    musica_ok = os.path.exists(os.path.join(ev, "musica-permitida.txt"))  # R146: el usuario ordena música (sin letra) en el video
+    musica_ok = os.path.exists(os.path.join(ev, "musica-permitida.txt"))  # R146: the user orders music (no lyrics) in the video
     if musica_ok:
-        add("E7", "AVISO", "Música pedida por el usuario (musica-permitida.txt, R146): sin letra ni canción con derechos")
+        add("E7", "AVISO", "Music ordered by the user (musica-permitida.txt, R146): no lyrics and no copyrighted song")
     else:
         if not audio or "No music" not in audio[0]:
-            add("E7", "ERROR", "El apartado Audio no dice «No music» (R13)")
+            add("E7", "ERROR", "The Audio section does not say «No music» (R13)")
         for mt in re.finditer(r"\bmusic\b", block, re.I):
             ctx = block[max(0, mt.start() - 4):mt.end()]
             if not re.search(r"no music", ctx, re.I):
-                add("E7", "AVISO", f"«music» fuera de «No music» (línea {block[:mt.start()].count(chr(10))+1} del bloque)")
-    permitidas = [x.lower() for x in lines_of(os.path.join(ev, "palabras-permitidas.txt"))]  # palabras que el usuario ordena dejar (se avisan, no se rechazan)
+                add("E7", "AVISO", f"«music» outside «No music» (block line {block[:mt.start()].count(chr(10))+1})")
+    permitidas = [x.lower() for x in lines_of(os.path.join(ev, "palabras-permitidas.txt"))]  # words the user orders to keep (warned, not rejected)
     for rx in BAD_WORDS:
         for mt in re.finditer(rx, block, re.I):
             if mt[0].lower() in permitidas:
-                add("E8", "AVISO", f"Palabra «{mt[0]}» permitida por orden del usuario (palabras-permitidas.txt); si Higgsfield la marca, se cambia")
+                add("E8", "AVISO", f"Word «{mt[0]}» allowed by user order (palabras-permitidas.txt); if Higgsfield flags it, change it")
                 continue
-            add("E8", "ERROR", f"Palabra de filtro/marca/explícita «{mt[0]}» (R14/R15) en la línea {block[:mt.start()].count(chr(10))+1} del bloque")
+            add("E8", "ERROR", f"Filter/brand/explicit word «{mt[0]}» (R14/R15) on block line {block[:mt.start()].count(chr(10))+1}")
     for rx in BRANDS:
         for mt in re.finditer(rx, block, re.I):
-            add("E8", "AVISO", f"Posible marca «{mt[0]}» (R14), revisar")
+            add("E8", "AVISO", f"Possible brand «{mt[0]}» (R14), review")
     for mt in re.finditer(r"mouth (?:wide )?(?:wide )?open(?:ed)? wide|wide[- ]open mouth|mouth wide open|mouth agape|bursts? (?:out )?(?:into|laughing)|"
                           r"laughs? hard|laughing hard|hard laugh\w*|open laughter|howl\w*|cackl\w*|hysteric\w*|uncontrollabl\w*|doubles? over|"
                           r"head thrown back|tears? of laughter|laughs? (?:openly )?with (?:her|his) mouth wide", block, re.I):
-        add("W2", "AVISO", f"Risa posiblemente exagerada «{mt[0]}» (R38): suaviza (boca entreabierta, dientes, mejillas arriba, ojos entornados; intensidad ≤3/4) en la línea {block[:mt.start()].count(chr(10))+1} del bloque")
+        add("W2", "AVISO", f"Possibly exaggerated laugh «{mt[0]}» (R38): tone it down (mouth slightly open, teeth, cheeks up, eyes narrowed; intensity ≤3/4) on block line {block[:mt.start()].count(chr(10))+1}")
 
     for mt in re.finditer(r"young woman of about \d+\b[^.:;]{0,40}\b(?:blonde|brunette|black|dark|brown|red|ginger|auburn|platinum)\b[^.;:]{0,15}\bhair", block, re.I):
-        add("E13", "ERROR", f"Se describe el color de pelo de la modelo «{mt[0]}» (R8): la identidad (cara, pelo) viene de las imágenes de referencia; quítalo")
+        add("E13", "ERROR", f"The model's hair color is described «{mt[0]}» (R8): identity (face, hair) comes from the reference images; remove it")
     for mt in re.finditer(r"shallow depth of field|\bbokeh\b|\bcinematic\b(?! zoom)|golden[- ]hour|film grain|anamorphic|bright warm[^.,;]*light|warm golden", block, re.I):
-        add("W3", "AVISO", f"Pista de cine «{mt[0]}» (R43): el video debe verse como celular en mano espontáneo; quítala o usa luz «ordinary …» y «slightly out of focus»")
+        add("W3", "AVISO", f"Cinema cue «{mt[0]}» (R43): the video must look like spontaneous handheld phone footage; remove it or use «ordinary …» light and «slightly out of focus»")
     for mt in re.finditer(r"\(([^()]{25,})\)", block):
         t = mt[1]
         if re.search(r"\b(?:the original|original video|the user|user's|instruction|this prompt|the prompt|reference video|note:)", t, re.I) \
                 or len(re.findall(r"\b(?:no|not|never|without)\b", t, re.I)) >= 2:
-            add("W5", "AVISO", f"Paréntesis que parece nota para el lector, no escena (R81): «({t[:80]}…)»; descríbelo como escena o quítalo")
-    # --- E2: no describir a quien graba; R10: largo de falda/shorts
+            add("W5", "AVISO", f"Parenthesis that looks like a note to the reader, not scene (R81): «({t[:80]}…)»; describe it as scene or remove it")
+    # --- E2: do not describe the person filming; R10: skirt/shorts length
     for mt in re.finditer(r"(held by|someone (?:standing|holding|filming)|a (?:friend|bystander|spectator|passer-?by|person) (?:who )?(?:is )?(?:holding|filming)|filmed (?:on a phone )?by)\b", block.split("Reference images:")[0], re.I):
-        add("E10", "ERROR", f"E2: se describe a quien graba («{mt[0]}»): usa «filmed handheld from a position/seat»")
+        add("E10", "ERROR", f"E2: the person filming is described («{mt[0]}»): use «filmed handheld from a position/seat»")
     for mt in re.finditer(r"\b(?:skirt|shorts|dress)\b[^.;]{0,80}?\bends?\b[^.;]{0,25}?\b(?:mid-?thigh|upper thigh|high on the thigh|at the thigh|micro)", block, re.I):
-        if os.path.exists(os.path.join(ev, "vestuario-original.txt")):  # excepción del usuario a R10 para este video (R42)
-            add("E10", "AVISO", f"R10: falda corta permitida por excepción del usuario (vestuario-original.txt): «{mt[0][:70]}»")
+        if os.path.exists(os.path.join(ev, "vestuario-original.txt")):  # user exception to R10 for this video (R42)
+            add("E10", "AVISO", f"R10: short skirt allowed by user exception (vestuario-original.txt): «{mt[0][:70]}»")
         else:
-            add("E10", "ERROR", f"R10: falda/shorts/vestido demasiado corto («{mt[0][:70]}»): debe llegar justo encima de la rodilla como mínimo")
+            add("E10", "ERROR", f"R10: skirt/shorts/dress too short («{mt[0][:70]}»): it must reach at least just above the knee")
 
-    # --- evidencia visual: afirmaciones categóricas de profundidad (hacia/desde la cámara) y patrones de error conocidos
+    # --- visual evidence: categorical depth claims (toward/away from the camera) and known error patterns
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import registro as RG
         import errores as ER
     except Exception as ex:  # noqa: BLE001
         RG = ER = None
-        add("E11", "AVISO", f"No se pudo cargar registro/errores ({ex}); comprobación de evidencia visual omitida")
+        add("E11", "AVISO", f"Could not load registro/errores ({ex}); visual evidence check skipped")
     if RG:
         regp = os.path.join(ev, "registro-visual.json")
         reg = RG.cargar(regp)
@@ -317,49 +317,49 @@ def lint(pid, prompt_path=None, root="."):
             for x in rerrs:
                 add("E12", "ERROR", f"registro-visual.json: {x}")
             for x in RG.conflictos_con_medidas(reg, med):
-                add("E12", "ERROR", f"registro-visual.json contradice su propia medición: {x}")
+                add("E12", "ERROR", f"registro-visual.json contradicts its own measurement: {x}")
         for af in RG.afirmaciones_profundidad(block):
             ok, motivo = RG.soporte(af, reg, med)
             if not ok:
                 lvl = "AVISO" if legacy else "ERROR"
-                extra = (" (prompt anterior al registro visual: solo aviso)" if legacy else
-                         " Aporta el registro con medición (tools/trayectoria.py) o usa redacción neutra: describe el desplazamiento en el "
-                         "encuadre y la orientación sin declarar la dirección respecto a la cámara.")
-                add("E11", lvl, f"Afirmación categórica de profundidad «{af['cita']}» (línea {af['linea']} del bloque) sin respaldo: {motivo}.{extra}")
-        # R51/R102 (4-nov): palabras de expresión exagerada = ERROR (antes solo aviso W1 y el auditor las repetía)
+                extra = (" (prompt predates the visual register: warning only)" if legacy else
+                         " Provide the register with measurement (tools/trayectoria.py) or use neutral wording: describe the displacement in the "
+                         "frame and the orientation without stating the direction relative to the camera.")
+                add("E11", lvl, f"Categorical depth claim «{af['cita']}» (block line {af['linea']}) without support: {motivo}.{extra}")
+        # R51/R102: exaggerated-expression words = ERROR
         ok51 = set(x.lower() for x in lines_of(os.path.join(ev, "r51-permitido.txt")))
         for mt in re.finditer(r"\b(wide-eyed|eyes? (?:wide|widen\w*)|grins?|grinning|laughs|laughing|bursts?|mouth wide open|cheeks? (?:lifted|raised)|jaw drop(?:ped|s))\b", block, re.I):
             if mt[0].lower() not in ok51:
-                add("E14", "ERROR", f"R51: «{mt[0]}» exagera la expresión (el modelo amplifica): un nivel por debajo («eyebrows raised», «a big amused smile», «a short, light laugh»); si el usuario lo ordenó, ponlo en r51-permitido.txt")
+                add("E14", "ERROR", f"R51: «{mt[0]}» exaggerates the expression (the model amplifies): go one level lower («eyebrows raised», «a big amused smile», «a short, light laugh»); if the user ordered it, put it in r51-permitido.txt")
         for e, frag in ER.coincidencias(block, os.path.join(root, "metricas", "errores-interpretacion.jsonl")):
-            add("W1", "AVISO", f"Patrón de error conocido «{frag}»: {ER.resumen(e)}")
+            add("W1", "AVISO", f"Known error pattern «{frag}»: {ER.resumen(e)}")
 
-    # --- restos de palabras tras un cambio (archivo forbid.txt)
+    # --- word leftovers after a change (forbid.txt)
     for rx in lines_of(os.path.join(ev, "forbid.txt")):
         for mt in re.finditer(rx, md, re.I):
-            add("E9", "ERROR", f"Resto prohibido «{mt[0]}» (forbid.txt) en la línea {md[:mt.start()].count(chr(10))+1} del archivo")
+            add("E9", "ERROR", f"Forbidden leftover «{mt[0]}» (forbid.txt) on file line {md[:mt.start()].count(chr(10))+1}")
     w4 = aviso_ventanas(ev)
     if w4:
         add("W4", "AVISO", w4)
-    # --- avisos extra (R96): jerga, contradicciones, audio sin respaldo, notas desactualizadas, pronombres, entorno
+    # --- extra warnings (R96): jargon, contradictions, unsupported audio, outdated notes, pronouns, environment
     try:
         import lint_extra
         res += lint_extra.extra(block, md, ev, wins, D)
     except Exception as ex:  # noqa: BLE001
-        add("W6", "AVISO", f"No se pudieron calcular los avisos extra ({ex})")
+        add("W6", "AVISO", f"Could not compute the extra warnings ({ex})")
     return res
 
 
 def aviso_ventanas(ev):
-    """W4 (R79): None si el registro por ventanas (tools/inicio.py --todo) está completo; si no, el texto del aviso."""
+    """W4 (R79): None if the per-window register (tools/inicio.py --todo) is complete; otherwise the warning text."""
     pid = os.path.basename(ev)
     ruta = os.path.join(ev, "verif", "ventanas.md")
     if not os.path.exists(ruta):
-        return (f"Sin registro por ventanas (R79): ejecuta `python3 tools/inicio.py {pid} --todo`, lee las hojas y "
-                f"rellena evidencia/{pid}/verif/ventanas.md antes de escribir el prompt")
+        return (f"No per-window register (R79): run `python3 tools/inicio.py {pid} --todo`, read the sheets and "
+                f"fill in evidencia/{pid}/verif/ventanas.md before writing the prompt")
     pend = re.findall(r"## ([\d.]+-[\d.]+) s\n- Estado: PENDIENTE", open(ruta, encoding="utf-8").read())
     if pend:
-        return "Ventanas sin leer en verif/ventanas.md (R79): " + ", ".join(pend)
+        return "Unread windows in verif/ventanas.md (R79): " + ", ".join(pend)
     return None
 
 
@@ -375,7 +375,7 @@ def main():
     else:
         for c, l, m in res:
             print(f"{c} · {l} · {m}")
-        print(f"\nLINT {a.id}: {len(errs)} errores, {len(res)-len(errs)} avisos")
+        print(f"\nLINT {a.id}: {len(errs)} errors, {len(res)-len(errs)} warnings")
     sys.exit(1 if errs else 0)
 
 

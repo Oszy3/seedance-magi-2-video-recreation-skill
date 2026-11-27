@@ -1,0 +1,6 @@
+# Core dependencies (required). Also install ffmpeg/ffprobe and put them on your PATH.
+#   python3 -m pip install -r tools/requirements.txt
+pillow>=10
+numpy>=1.24
+# Optional extras that improve measurements: see requirements-vision.txt (person detector, MediaPipe, Whisper,
+# Demucs, YAMNet, YOLO) and requirements-translate.txt (offline translation for the review sheet).

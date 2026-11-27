@@ -1,21 +1,21 @@
-"""Segundo testigo de un video: Gemini lo VE y lo OYE entero y describe la escena (quién hace qué, por qué, qué se oye).
+"""Second witness of a video: Gemini WATCHES and LISTENS to all of it and describes the scene (who does what, why, what is heard).
 
-Uso:
-  py -X utf8 tools/gemini_video.py modelos                 lista los modelos de Gemini que la clave puede usar
-  py -X utf8 tools/gemini_video.py describir <id|ruta>     sube el video, pide la descripción y la guarda
-        [--modelo NOMBRE] [--pregunta "texto extra"] [--salida ruta.md]
-  py -X utf8 tools/gemini_video.py uso [--entrada USD --salida USD]   tokens gastados por video y total
-        (metricas/gemini-uso.jsonl); con las tarifas por millón de tokens calcula el costo
+Usage:
+  py -X utf8 tools/gemini_video.py modelos                 lists the Gemini models the key can use
+  py -X utf8 tools/gemini_video.py describir <id|path>     uploads the video, asks for the description and saves it
+        [--modelo NAME] [--pregunta "extra text"] [--salida path.md]
+  py -X utf8 tools/gemini_video.py uso [--entrada USD --salida USD]   tokens spent per video and in total
+        (metricas/gemini-uso.jsonl); with the per-million-token rates it computes the cost
 
-Con un id (lote19-v40-r) usa el original de evidencia/<id>/meta.json y guarda evidencia/<id>/gemini.md.
+With an id (lote19-v40-r) it uses the original from evidencia/<id>/meta.json and saves evidencia/<id>/gemini.md.
 
-Es un TESTIGO, no una medida (R18/R30): sirve para entender la escena (acción, causa, postura, audio); los tiempos exactos,
-las posiciones en el encuadre y los detalles de manos y objetos se siguen midiendo con las herramientas del proyecto. Lo que
-Gemini diga y no coincida con las mediciones se pregunta al usuario; no se copia al prompt.
+It is a WITNESS, not a measurement (R18/R30): it serves to understand the scene (action, cause, posture, audio); exact times,
+positions in the frame and details of hands and objects are still measured with the project's tools. Anything Gemini says that
+does not match the measurements is asked to the user; it is not copied into the prompt.
 
-La clave se lee de la variable de entorno GEMINI_API_KEY (también la de usuario de Windows, sin reiniciar nada) y nunca se
-imprime ni se guarda. El video se sube a Google, se borra de allí al terminar y no lleva el nombre del usuario ni del proyecto.
-Sin dependencias: solo la biblioteca estándar.
+The key is read from the GEMINI_API_KEY environment variable (also the Windows user-level one, without restarting anything) and is
+never printed or saved. The video is uploaded to Google, deleted from there when done, and carries neither the user's nor the
+project's name. No dependencies: standard library only.
 """
 import argparse
 import json
@@ -28,35 +28,35 @@ import urllib.request
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 API = "https://generativelanguage.googleapis.com"
-USO = os.path.join(RAIZ, "metricas", "gemini-uso.jsonl")  # una línea por video descrito: tokens de entrada, salida y pensamiento
-PREFERIDO = "gemini-4-neon"  # orden del usuario (25-nov): modelo fijo para todos los videos
-RECUERDO = os.path.join(RAIZ, "evidencia", ".gemini-modelo")  # el último modelo que respondió: se prueba primero
+USO = os.path.join(RAIZ, "metricas", "gemini-uso.jsonl")  # one line per described video: input, output and thinking tokens
+PREFERIDO = "gemini-4-neon"  # fixed model for all videos
+RECUERDO = os.path.join(RAIZ, "evidencia", ".gemini-modelo")  # the last model that answered: tried first
 
-PREGUNTA = """Eres un observador minucioso. Mira y escucha este video completo y descríbelo en español, solo con lo que se ve y se oye.
-No inventes nada: si algo no se distingue, di «no se distingue».
+PREGUNTA = """You are a meticulous observer. Watch and listen to this entire video and describe it in English, only from what is seen and heard.
+Invent nothing: if something cannot be made out, say "cannot be made out".
 
-Responde con estas secciones, en este orden:
+Answer with these sections, in this order:
 
-## Historia
-3-5 frases: qué pasa de principio a fin y cuál es la gracia o la intención del video.
+## Story
+3-5 sentences: what happens from start to finish and what the joke or intent of the video is.
 
-## Personas
-Una línea por persona: quién es en la escena, ropa visible, dónde está en el encuadre (izquierda/centro/derecha, arriba/abajo, cerca/lejos de la cámara).
+## People
+One line per person: who they are in the scene, visible clothing, where they are in the frame (left/center/right, top/bottom, near/far from the camera).
 
-## Postura y acción principal
-Para cada persona: qué está HACIENDO con el cuerpo (de pie, inclinada, tumbada…), dónde tiene cada mano y qué sostiene. Si la gracia depende de una postura, explícala con detalle: qué parte del cuerpo de quién queda junto a qué.
+## Posture and main action
+For each person: what they are DOING with their body (standing, bent over, lying down...), where each hand is and what they hold. If the joke depends on a posture, explain it in detail: which part of whose body ends up next to what.
 
-## Línea de tiempo
-Una línea por momento, con el segundo aproximado (m:ss): acción visible. Incluye los cortes de plano si los hay.
+## Timeline
+One line per moment, with the approximate second (m:ss): visible action. Include shot cuts if there are any.
 
-## Cámara
-Dónde está la cámara, a qué altura, si se mueve y cómo, y qué tan cerrado es el encuadre.
+## Camera
+Where the camera is, at what height, whether it moves and how, and how tight the framing is.
 
 ## Audio
-Cada frase que se dice, con el segundo aproximado y QUIÉN la dice (por la boca y la voz). Risas, golpes, música y ruido de fondo. Di si hay texto o subtítulos sobreimpresos y qué dicen.
+Every phrase that is said, with the approximate second and WHO says it (by the mouth and the voice). Laughs, impacts, music and background noise. Say whether there is overlaid text or subtitles and what they say.
 
-## Dudas
-Lo que no pudiste distinguir con seguridad."""
+## Doubts
+What you could not make out with certainty."""
 
 
 def clave():
@@ -69,24 +69,24 @@ def clave():
         except OSError:
             v = ""
     if not v:
-        sys.exit("Falta la clave: guarda GEMINI_API_KEY en las variables de entorno de tu usuario de Windows.")
+        sys.exit("Missing key: save GEMINI_API_KEY in your Windows user environment variables.")
     return v
 
 
 def pedir(metodo, url, cabeceras=None, cuerpo=None, espera=120):
-    """Devuelve (código, cabeceras, bytes). No lanza por códigos HTTP de error: los devuelve."""
+    """Returns (code, headers, bytes). Does not raise on HTTP error codes: it returns them."""
     req = urllib.request.Request(url, data=cuerpo, method=metodo, headers={"x-goog-api-key": clave(), **(cabeceras or {})})
     try:
         with urllib.request.urlopen(req, timeout=espera) as r:
             return r.status, r.headers, r.read()
     except urllib.error.HTTPError as e:
         return e.code, e.headers, e.read()
-    except (TimeoutError, urllib.error.URLError, OSError) as e:  # sin respuesta a tiempo: se trata como un fallo más
-        return 0, None, json.dumps({"error": {"message": f"sin respuesta ({type(e).__name__})"}}).encode()
+    except (TimeoutError, urllib.error.URLError, OSError) as e:  # no answer in time: treated as one more failure
+        return 0, None, json.dumps({"error": {"message": f"no response ({type(e).__name__})"}}).encode()
 
 
 def motivo(datos):
-    """El mensaje de error de la API, sin nada sensible."""
+    """The API error message, with nothing sensitive."""
     try:
         return json.loads(datos)["error"]["message"][:400]
     except Exception:  # noqa: BLE001
@@ -94,10 +94,10 @@ def motivo(datos):
 
 
 def modelos():
-    """Modelos de Gemini que aceptan generateContent, del más nuevo al más viejo; los «flash» normales primero."""
+    """Gemini models that accept generateContent, newest to oldest; plain "flash" ones first."""
     cod, _, datos = pedir("GET", f"{API}/v1beta/models?pageSize=200")
     if cod != 200:
-        sys.exit(f"La clave no pudo listar modelos (HTTP {cod}): {motivo(datos)}")
+        sys.exit(f"The key could not list models (HTTP {cod}): {motivo(datos)}")
     fuera = ("lite", "tts", "image", "embedding", "live", "audio", "robotics", "computer", "gemma", "learnlm", "aqa")
     lista = []
     for m in json.loads(datos).get("models", []):
@@ -116,7 +116,7 @@ def modelos():
 
 
 def subir(ruta):
-    """Sube el video con el protocolo reanudable y espera a que Google termine de procesarlo. Devuelve el recurso «file»."""
+    """Uploads the video with the resumable protocol and waits for Google to finish processing it. Returns the "file" resource."""
     tam = os.path.getsize(ruta)
     tipo = mimetypes.guess_type(ruta)[0] or "video/mp4"
     cod, cab, datos = pedir("POST", f"{API}/upload/v1beta/files", {
@@ -125,13 +125,13 @@ def subir(ruta):
         "Content-Type": "application/json"}, json.dumps({"file": {"display_name": "video"}}).encode())
     destino = cab.get("x-goog-upload-url") if cab else None
     if cod != 200 or not destino:
-        sys.exit(f"No se pudo iniciar la subida (HTTP {cod}): {motivo(datos)}")
+        sys.exit(f"Could not start the upload (HTTP {cod}): {motivo(datos)}")
     with open(ruta, "rb") as f:
         cuerpo = f.read()
     cod, _, datos = pedir("POST", destino, {"Content-Length": str(tam), "X-Goog-Upload-Offset": "0",
                                             "X-Goog-Upload-Command": "upload, finalize"}, cuerpo, espera=600)
     if cod != 200:
-        sys.exit(f"La subida falló (HTTP {cod}): {motivo(datos)}")
+        sys.exit(f"The upload failed (HTTP {cod}): {motivo(datos)}")
     archivo = json.loads(datos)["file"]
     for _ in range(90):
         if archivo.get("state") != "PROCESSING":
@@ -142,7 +142,7 @@ def subir(ruta):
             archivo = json.loads(datos)
     if archivo.get("state") != "ACTIVE":
         borrar(archivo)
-        sys.exit(f"Google no terminó de procesar el video (estado {archivo.get('state')}).")
+        sys.exit(f"Google did not finish processing the video (state {archivo.get('state')}).")
     return archivo
 
 
@@ -154,7 +154,7 @@ def borrar(archivo):
 
 
 def describir(ruta, modelo=None, extra=""):
-    """Devuelve (texto, modelo usado, uso en tokens). Prueba los modelos en orden hasta que uno responda."""
+    """Returns (text, model used, token usage). Tries the models in order until one answers."""
     candidatos = [modelo] if modelo else modelos()[:4]
     if not modelo:
         try:
@@ -163,13 +163,13 @@ def describir(ruta, modelo=None, extra=""):
             bueno = ""
         if bueno:
             candidatos = [bueno] + [c for c in candidatos if c != bueno]
-        # Usuario, 25-nov: siempre Gemini 4 Neon primero (los demás solo si falla o se niega).
+        # Always the preferred model first (the others only if it fails or refuses).
         candidatos = [PREFERIDO] + [c for c in candidatos if c != PREFERIDO]
     if not candidatos:
-        sys.exit("La clave no tiene ningún modelo de Gemini disponible.")
+        sys.exit("The key has no Gemini model available.")
     archivo = subir(ruta)
     try:
-        pregunta = PREGUNTA + (f"\n\nAdemás, contesta al final en una sección «## Pregunta concreta»: {extra}" if extra else "")
+        pregunta = PREGUNTA + (f"\n\nAlso, answer at the end in a section \"## Specific question\": {extra}" if extra else "")
         cuerpo = json.dumps({
             "contents": [{"parts": [{"file_data": {"mime_type": archivo.get("mimeType", "video/mp4"), "file_uri": archivo["uri"]}}, {"text": pregunta}]}],
             "generationConfig": {"temperature": 0.2},
@@ -191,44 +191,44 @@ def describir(ruta, modelo=None, extra=""):
                     u = r.get("usageMetadata") or {}
                     return texto, m, {"entrada": u.get("promptTokenCount", 0), "salida": u.get("candidatesTokenCount", 0),
                                       "pensamiento": u.get("thoughtsTokenCount", 0), "total": u.get("totalTokenCount", 0)}
-                bloqueo = (r.get("promptFeedback") or {}).get("blockReason") or (cands[0].get("finishReason") if cands else "sin respuesta")
-                fallos.append(f"{m}: sin texto ({bloqueo})")
+                bloqueo = (r.get("promptFeedback") or {}).get("blockReason") or (cands[0].get("finishReason") if cands else "no response")
+                fallos.append(f"{m}: no text ({bloqueo})")
             else:
                 fallos.append(f"{m}: HTTP {cod} {motivo(datos)[:160]}")
-        sys.exit("Gemini no describió el video:\n  " + "\n  ".join(fallos))
+        sys.exit("Gemini did not describe the video:\n  " + "\n  ".join(fallos))
     finally:
         borrar(archivo)
 
 
 def resumen_uso(entrada=None, salida=None):
-    """Tokens por video y total; con las tarifas (USD por millón de tokens) calcula el costo."""
+    """Tokens per video and in total; with the rates (USD per million tokens) it computes the cost."""
     try:
         filas = [json.loads(x) for x in open(USO, encoding="utf-8") if x.strip()]
     except OSError:
         filas = []
     if not filas:
-        print("Todavía no hay consumo registrado.")
+        print("No usage recorded yet.")
         return
     te = ts = 0
     for f in filas:
         sal = f.get("salida", 0) + f.get("pensamiento", 0)
         te, ts = te + f.get("entrada", 0), ts + sal
-        print(f"{f.get('fecha', ''):16}  {f.get('video', '')[:24]:24}  {f.get('modelo', '')[:20]:20}  entrada {f.get('entrada', 0):>7}  salida {sal:>6}")
-    print(f"TOTAL: {len(filas)} videos, {te} tokens de entrada y {ts} de salida (incluye pensamiento); media por video: {te // len(filas)} y {ts // len(filas)}")
+        print(f"{f.get('fecha', ''):16}  {f.get('video', '')[:24]:24}  {f.get('modelo', '')[:20]:20}  input {f.get('entrada', 0):>7}  output {sal:>6}")
+    print(f"TOTAL: {len(filas)} videos, {te} input tokens and {ts} output tokens (thinking included); average per video: {te // len(filas)} and {ts // len(filas)}")
     if entrada is not None and salida is not None:
         costo = te / 1e6 * entrada + ts / 1e6 * salida
-        print(f"COSTO con {entrada} USD/M de entrada y {salida} USD/M de salida: {costo:.3f} USD en total, {costo / len(filas):.4f} USD por video")
+        print(f"COST at {entrada} USD/M input and {salida} USD/M output: {costo:.3f} USD in total, {costo / len(filas):.4f} USD per video")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Gemini como segundo testigo de un video (ve y oye el video entero).")
+    ap = argparse.ArgumentParser(description="Gemini as a second witness of a video (watches and listens to all of it).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("modelos")
     u = sub.add_parser("uso")
-    u.add_argument("--entrada", type=float, help="USD por millón de tokens de entrada")
-    u.add_argument("--salida", type=float, help="USD por millón de tokens de salida")
+    u.add_argument("--entrada", type=float, help="USD per million input tokens")
+    u.add_argument("--salida", type=float, help="USD per million output tokens")
     d = sub.add_parser("describir")
-    d.add_argument("video", help="id del proyecto (lote19-v40-r) o ruta de un video")
+    d.add_argument("video", help="project id (lote19-v40-r) or path of a video")
     d.add_argument("--modelo")
     d.add_argument("--pregunta", default="")
     d.add_argument("--salida")
@@ -245,10 +245,10 @@ def main():
         try:
             ruta = json.load(open(meta, encoding="utf-8"))["source"]
         except (OSError, ValueError, KeyError):
-            sys.exit(f"No encuentro el video «{a.video}» (ni como ruta ni en {meta}).")
+            sys.exit(f"Cannot find the video \"{a.video}\" (neither as a path nor in {meta}).")
         salida = salida or os.path.join(RAIZ, "evidencia", a.video, "gemini.md")
     if not os.path.isfile(ruta):
-        sys.exit(f"El archivo de video no existe: {ruta}")
+        sys.exit(f"The video file does not exist: {ruta}")
     texto, modelo, uso = describir(ruta, a.modelo, a.pregunta)
     try:
         os.makedirs(os.path.dirname(USO), exist_ok=True)
@@ -257,11 +257,11 @@ def main():
                                 "modelo": modelo, **uso}, ensure_ascii=False) + "\n")
     except OSError:
         pass
-    cabecera = f"<!-- Testigo Gemini ({modelo}), {time.strftime('%Y-%m-%d %H:%M')}. No es una medida: contrastar con fotogramas y mediciones (R18). -->\n\n"
+    cabecera = f"<!-- Gemini witness ({modelo}), {time.strftime('%Y-%m-%d %H:%M')}. Not a measurement: check against frames and measurements (R18). -->\n\n"
     if salida:
         with open(salida, "w", encoding="utf-8") as f:
             f.write(cabecera + texto + "\n")
-        print(f"Guardado en {salida} (modelo {modelo}; {uso['entrada']} tokens de entrada, {uso['salida'] + uso['pensamiento']} de salida)")
+        print(f"Saved to {salida} (model {modelo}; {uso['entrada']} input tokens, {uso['salida'] + uso['pensamiento']} output tokens)")
     else:
         print(cabecera + texto)
 

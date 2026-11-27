@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Consumo REAL por subagente, leído de las transcripciones locales de la sesión (solo lectura; no lanza nada ni consume tokens).
+"""REAL consumption per subagent, read from the session's local transcripts (read-only; launches nothing and uses no tokens).
 
-Uso:  python3 tools/consumo.py [--dir <carpeta subagents>] [--ultimos N] [--csv metricas/consumo-agentes.csv]
-Por agente: tipo, descripción, mensajes del modelo, llamadas a herramientas y tokens (entrada nueva, caché creada, caché leída, salida).
-Fuente: campo `usage` de cada mensaje en  ~/.claude/projects/<proyecto>/<sesión>/subagents/agent-*.jsonl  (+ .meta.json).
-LÍMITES: (1) solo existen mientras vive el contenedor/sesión (no se guardan en el repo salvo con --csv); (2) `output_tokens` puede
-quedar corto en mensajes en streaming; (3) no cubre el contexto del agente principal; (4) son recuentos de tokens, no coste:
-la caché leída se factura mucho más barata que la entrada nueva. Sin esas transcripciones la herramienta no inventa cifras.
+Usage:  python3 tools/consumo.py [--dir <subagents folder>] [--ultimos N] [--csv metricas/consumo-agentes.csv]
+Per agent: type, description, model messages, tool calls and tokens (new input, cache created, cache read, output).
+Source: the `usage` field of each message in  ~/.claude/projects/<project>/<session>/subagents/agent-*.jsonl  (+ .meta.json).
+LIMITS: (1) they only exist while the container/session lives (not saved in the repo unless --csv is used); (2) `output_tokens` can
+come up short on streaming messages; (3) it does not cover the main agent's context; (4) these are token counts, not cost:
+cache reads are billed much cheaper than new input. Without those transcripts the tool does not invent figures.
 """
 import argparse, csv, glob, json, os, sys
 
@@ -46,7 +46,7 @@ def main():
     a = ap.parse_args()
     d = a.dir or default_dir()
     if not d or not os.path.isdir(d):
-        sys.exit("No hay transcripciones de subagentes disponibles: no se puede medir el consumo real (no se inventan cifras).")
+        sys.exit("No subagent transcripts available: real consumption cannot be measured (figures are not invented).")
     files = sorted(glob.glob(os.path.join(d, "agent-*.jsonl")), key=os.path.getmtime)
     if a.ultimos:
         files = files[-a.ultimos:]
@@ -65,7 +65,7 @@ def main():
     for r in rows:
         print(" | ".join(str(r[c]) for c in cols))
     tot = {k: sum(r[k] for r in rows) for k in ("mensajes", "herramientas", "entrada", "cache_creada", "cache_leida", "salida")}
-    print(f"TOTAL ({len(rows)} agentes): " + ", ".join(f"{k}={v}" for k, v in tot.items()))
+    print(f"TOTAL ({len(rows)} agents): " + ", ".join(f"{k}={v}" for k, v in tot.items()))
     if a.csv:
         new = not os.path.exists(a.csv)
         with open(a.csv, "a", newline="") as fh:
@@ -73,7 +73,7 @@ def main():
             if new:
                 w.writeheader()
             w.writerows(rows)
-        print(f"→ añadido a {a.csv}")
+        print(f"-> appended to {a.csv}")
 
 
 if __name__ == "__main__":

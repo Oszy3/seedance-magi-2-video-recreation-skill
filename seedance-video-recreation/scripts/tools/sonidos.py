@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Clasifica los SONIDOS del audio de un video (YAMNet, MediaPipe): voz, risa, grito, aplauso, música, murmullo…
+"""Classifies the SOUNDS of a video's audio (YAMNet, MediaPipe): voice, laughter, shout, applause, music, murmur...
 
-Uso (con el Python del entorno de MediaPipe):
+Usage (with the MediaPipe environment's Python):
     ~/.cache/seedance-tools/venv-mp/Scripts/python.exe tools/sonidos.py <audio.wav> [--paso 0.5] [--umbral 0.25]
-Imprime, por tramo de ~0.5 s, las 3 etiquetas más probables (solo las de puntuación ≥ umbral). Lo usa tools/audiopaso.py.
-LÍMITES: YAMNet distingue 521 clases de sonido general, no personas ni palabras; con voz y música mezcladas puede etiquetar
-«Speech» y «Music» a la vez; la risa de una persona entre mucho ruido puede quedar como «Speech» o «Crowd». Es una pista
-objetiva, no una verdad: lo que oye el usuario manda.
+Prints, for each ~0.5 s segment, the 3 most probable labels (only those scoring >= threshold). Used by tools/audiopaso.py.
+LIMITS: YAMNet tells 521 classes of general sound, not people or words; with voice and music mixed it may label "Speech" and
+"Music" at once; one person's laughter amid a lot of noise may end up as "Speech" or "Crowd". It is an objective clue, not a
+truth: what the user hears wins.
 """
 import argparse, os, sys
 import numpy as np
@@ -39,7 +39,7 @@ def main():
     for r in res:
         t = r.timestamp_ms / 1000.0
         cats = [(c.category_name, c.score) for c in r.classifications[0].categories if c.score >= a.umbral]
-        print("%.2f s: %s" % (t, "; ".join("%s %.2f" % c for c in cats) or "(sin etiqueta clara)"))
+        print("%.2f s: %s" % (t, "; ".join("%s %.2f" % c for c in cats) or "(no clear label)"))
 
 
 if __name__ == "__main__":

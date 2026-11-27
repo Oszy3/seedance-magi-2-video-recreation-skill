@@ -1,36 +1,36 @@
 #!/usr/bin/env python3
-"""Reglas de DECISIÓN de trayectoria (código determinista): del encuadre medido a la trayectoria respecto a la cámara.
+"""DECISION rules for trajectory (deterministic code): from the measured frame to the trajectory relative to the camera.
 
-Idea central: lo que se VE en el encuadre (hechos: desplazamiento, cambio de tamaño, posición de los pies) se separa de lo que
-se INFIERE sobre el espacio (hacia/desde la cámara, lateral, diagonal). La inferencia solo se declara si hay >=2 indicios
-independientes que coinciden y la cámara no los contamina; si no, el resultado es «indeterminada». Ni la orientación del
-cuerpo ni la «impresión» de la perspectiva cuentan como indicio.
+Core idea: what is SEEN in the frame (facts: displacement, change of size, position of the feet) is kept apart from what is
+INFERRED about space (toward/away from the camera, lateral, diagonal). The inference is only declared if there are >=2
+independent cues that agree and the camera does not contaminate them; otherwise the result is "indeterminada"
+(undetermined). Neither the body's orientation nor the "impression" of perspective counts as a cue.
 
-Uso como módulo:  clasificar(muestras, refs=None, camara=None, camara_estatica=False)
-Uso por línea de comandos (muestras automáticas de medir_personas.py o manuales):
+Use as a module:  clasificar(muestras, refs=None, camara=None, camara_estatica=False)
+Use from the command line (automatic samples from medir_personas.py or manual ones):
     python3 tools/trayectoria.py <id> --pista p1 --t0 2.0 --t1 4.0 [--ref referencias.json:marcador] [--camara-estatica]
-Escribe/añade el resultado a evidencia/<id>/medidas/trayectorias.jsonl con un id (T1, T2…) que el registro visual cita.
+Writes/appends the result to evidencia/<id>/medidas/trayectorias.jsonl with an id (T1, T2…) that the visual log cites.
 
-Muestras: dicts con t (s), cx (centro x, 0-1 del ancho), pies (y de los pies/base de la caja, 0-1 del alto), h (alto 0-1),
-recortado (bool: la caja toca el borde; su tamaño no es fiable y se descarta).
-Referencias (refs): {"nombre": {"profundidad_similar": bool, "muestras": [mismo formato]}}; objetos fijos del escenario.
-  «profundidad_similar»=True solo si el objeto está sobre el mismo suelo y a una distancia parecida a la del sujeto.
-Cámara (camara): lista [(t, pan_x%, pan_y%, zoom)] de camera.txt (acumulados; pan_x>0: la escena se mueve a la derecha).
-Límites reconocidos (se devuelven en «avisos» cuando aplican): la altura de la caja varía con la postura (brazos, palo); una
-cámara que AVANZA (no zoom) hace crecer más lo cercano que lo lejano (paralaje); sin una referencia a profundidad similar eso no
-se distingue de que el sujeto se acerque.
+Samples: dicts with t (s), cx (center x, 0-1 of the width), pies (y of the feet/bottom of the box, 0-1 of the height), h (height 0-1),
+recortado (bool: the box touches the edge; its size is unreliable and is discarded).
+References (refs): {"name": {"profundidad_similar": bool, "muestras": [same format]}}; fixed objects of the set.
+  "profundidad_similar"=True only if the object is on the same floor and at a similar distance to the subject's.
+Camera (camara): list [(t, pan_x%, pan_y%, zoom)] from camera.txt (cumulative; pan_x>0: the scene moves to the right).
+Acknowledged limits (returned in "avisos" when they apply): the box height varies with posture (arms, club); a camera that
+ADVANCES (not a zoom) makes what is near grow more than what is far (parallax); without a reference at a similar depth
+that cannot be told apart from the subject approaching.
 """
 import argparse, json, math, os, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 UMBRALES = {
-    "lateral": 0.10,        # desplazamiento horizontal mínimo (fracción del ancho del encuadre)
+    "lateral": 0.10,        # minimum horizontal displacement (fraction of the frame width)
     "escala_fuerte": 0.18,  # |ln(h1/h0)| ≈ 20 %
     "escala_debil": 0.095,  # ≈ 10 %
-    "pies": 0.05,           # movimiento vertical mínimo de los pies (fracción del alto)
-    "camara_escala": 0.08,  # cambio de zoom de camera.txt que cuenta como «la cámara cambia de escala»
-    "camara_pan": 0.06,     # pan acumulado (fracción del ancho) que cuenta como «la cámara gira»
+    "pies": 0.05,           # minimum vertical movement of the feet (fraction of the height)
+    "camara_escala": 0.08,  # zoom change in camera.txt that counts as "the camera changes scale"
+    "camara_pan": 0.06,     # accumulated pan (fraction of the width) that counts as "the camera pans"
     "min_muestras": 3,
     "min_span": 0.4,        # s
 }
@@ -67,7 +67,7 @@ def _total(ms, key, f=lambda v: v):
 
 
 def _mono(ms, key, f=lambda v: v, tol=0.35):
-    """¿El cambio es monótono (ruido pequeño respecto al total)? Evita que un vaivén (postura) parezca un desplazamiento."""
+    """Is the change monotonic (small noise relative to the total)? Prevents a back-and-forth (posture) from looking like a displacement."""
     vs = [f(m[key]) for m in ms]
     tot = abs(vs[-1] - vs[0])
     if tot == 0:
@@ -80,30 +80,30 @@ def clasificar(muestras, refs=None, camara=None, camara_estatica=False, t0=None,
     U = dict(UMBRALES, **(umbrales or {}))
     ms_all = sorted(muestras, key=lambda m: m["t"])
     if not ms_all:
-        return _res_vacio("insuficiente", ["No hay muestras del sujeto."])
+        return _res_vacio("insuficiente", ["No samples of the subject."])
     t0 = ms_all[0]["t"] if t0 is None else t0
     t1 = ms_all[-1]["t"] if t1 is None else t1
     ms = _validas(ms_all, t0, t1)
     avisos = []
     descartadas = sum(1 for m in ms_all if t0 <= m["t"] <= t1 and m.get("recortado"))
     if descartadas:
-        avisos.append(f"{descartadas} muestra(s) descartada(s) por tocar el borde del encuadre (su tamaño no es fiable).")
+        avisos.append(f"{descartadas} sample(s) discarded for touching the frame edge (their size is unreliable).")
     if len(ms) < U["min_muestras"] or (ms[-1]["t"] - ms[0]["t"] if ms else 0) < U["min_span"]:
-        r = _res_vacio("insuficiente", avisos + [f"Evidencia insuficiente: {len(ms)} muestra(s) válida(s) en {t0:g}-{t1:g} s "
-                                                  f"(mínimo {U['min_muestras']} y {U['min_span']:g} s de recorrido)."])
+        r = _res_vacio("insuficiente", avisos + [f"Insufficient evidence: {len(ms)} valid sample(s) in {t0:g}-{t1:g} s "
+                                                  f"(minimum {U['min_muestras']} and {U['min_span']:g} s of travel)."])
         if len(ms) >= 2:
             r["encuadre"] = _encuadre(ms)
         r["n_muestras"] = len(ms)
         return r
 
-    # ---------- hechos observables en el encuadre (no son trayectoria)
+    # ---------- observable facts in the frame (not trajectory)
     enc = _encuadre(ms)
     T = ms[-1]["t"] - ms[0]["t"]
     dx = _total(ms, "cx")
     ln_h = _total(ms, "h", math.log)
     dpies = _total(ms, "pies")
 
-    # ---------- compensación de cámara
+    # ---------- camera compensation
     comp, calidad = "ninguna", ""
     cam_cambia_escala = cam_gira = False
     d_zoom = 1.0
@@ -125,10 +125,10 @@ def clasificar(muestras, refs=None, camara=None, camara_estatica=False, t0=None,
     lateral_val, prof_val = None, None
     indicios, ind_aviso = {}, []
 
-    # ---------- eje lateral
+    # ---------- lateral axis
     if ref_usable:
         nombre, r, rms = ref_usable
-        # desplazamiento relativo al objeto fijo: la rotación de la cámara afecta a ambos por igual
+        # displacement relative to the fixed object: camera rotation affects both equally
         ts_all = sorted({m["t"] for m in ms} & {m["t"] for m in rms})
         if len(ts_all) >= 2:
             sd = {m["t"]: m for m in ms}
@@ -148,21 +148,21 @@ def clasificar(muestras, refs=None, camara=None, camara_estatica=False, t0=None,
         dx_use = None
     if dx_use is None:
         lateral_val = "indeterminado"
-        ind_aviso.append("No se sabe si la cámara se mueve (ni camera.txt, ni referencia, ni declarada estática): el desplazamiento "
-                         "lateral no se atribuye al sujeto.")
+        ind_aviso.append("It is not known whether the camera moves (no camera.txt, no reference, not declared static): the lateral "
+                         "displacement is not attributed to the subject.")
     elif abs(dx_use) >= U["lateral"] and _mono(ms, "cx"):
         lateral_val = "der" if dx_use > 0 else "izq"
     elif abs(dx_use) >= U["lateral"]:
         lateral_val = "indeterminado"
-        ind_aviso.append("El desplazamiento horizontal no es monótono (vaivén): no se declara lateral.")
+        ind_aviso.append("The horizontal displacement is not monotonic (back-and-forth): lateral is not declared.")
     else:
         lateral_val = "ninguno"
     indicios["lateral_encuadre"] = round(dx, 3)
     if dx_use is not None:
         indicios["lateral_compensado"] = round(dx_use, 3)
 
-    # ---------- eje de profundidad
-    # tamaño y pies, ya compensados por la referencia si existe
+    # ---------- depth axis
+    # size and feet, already compensated by the reference if there is one
     ln_use, pies_use = ln_h, dpies
     ref_prof_similar = False
     if ref_usable:
@@ -183,9 +183,9 @@ def clasificar(muestras, refs=None, camara=None, camara_estatica=False, t0=None,
         ref_usable and ln_ref is not None and abs(ln_ref) >= U["camara_escala"] and not ref_prof_similar)
     if dx_use is None and not ref_usable and not camara_estatica and not camara:
         prof_val = "indeterminada"
-        ind_aviso.append("Sin información de cámara: el cambio de tamaño puede ser zoom o avance de la cámara.")
+        ind_aviso.append("No camera information: the change of size may be a zoom or the camera advancing.")
     elif cam_contamina:
-        # relación entre el cambio de tamaño del sujeto y el de la escena lejana (camera.txt) o de la referencia
+        # relation between the subject's size change and that of the distant scene (camera.txt) or of the reference
         ln_cam = math.log(d_zoom) if camara and not (ref_usable and ln_ref is not None) else (ln_ref or 0.0)
         ln_rel = ln_h - ln_cam
         indicios["escala_relativa_a_escena"] = round(math.exp(ln_rel), 3)
@@ -199,24 +199,24 @@ def clasificar(muestras, refs=None, camara=None, camara_estatica=False, t0=None,
             tol = 0.14
             if 1 / (1 + tol) <= razon <= 1 + tol:
                 prof_val = "estable"
-                ind_aviso.append("Coherencia de paralaje: la cámara avanza y el crecimiento del sujeto es el esperado si está quieto "
-                                 f"(esperado x{esperado:.2f}, observado x{math.exp(ln_h):.2f}); no se acerca por sí mismo.")
+                ind_aviso.append("Parallax coherence: the camera advances and the subject's growth is what is expected if it is still "
+                                 f"(expected x{esperado:.2f}, observed x{math.exp(ln_h):.2f}); it does not approach by itself.")
             elif razon > 1 + tol:
                 prof_val = "acerca"
-                ind_aviso.append(f"Crece más de lo que explica el avance de la cámara (esperado x{esperado:.2f}, observado x{math.exp(ln_h):.2f}): "
-                                 "además se acerca; confianza baja (modelo de suelo plano).")
+                ind_aviso.append(f"Grows more than the camera advance explains (expected x{esperado:.2f}, observed x{math.exp(ln_h):.2f}): "
+                                 "it also approaches; low confidence (flat-floor model).")
             else:
                 prof_val = "aleja"
-                ind_aviso.append(f"Crece menos de lo que explica el avance de la cámara (esperado x{esperado:.2f}, observado x{math.exp(ln_h):.2f}): "
-                                 "se aleja; confianza baja (modelo de suelo plano).")
+                ind_aviso.append(f"Grows less than the camera advance explains (expected x{esperado:.2f}, observed x{math.exp(ln_h):.2f}): "
+                                 "it recedes; low confidence (flat-floor model).")
         elif abs(ln_rel) < U["escala_debil"]:
             prof_val = "estable"
-            ind_aviso.append("El tamaño del sujeto cambia como el de la escena (zoom o avance de cámara): sin movimiento propio en profundidad "
-                             "demostrable; no es un indicio de que se acerque.")
+            ind_aviso.append("The subject's size changes like the scene's (zoom or camera advance): no demonstrable own movement in depth; "
+                             "it is not a cue that it approaches.")
         else:
             prof_val = "indeterminada"
-            ind_aviso.append("La cámara cambia de escala (zoom o avance) y no hay una referencia a profundidad similar a la del sujeto: "
-                             "su crecimiento aparente no se distingue del de un sujeto que se acerca (paralaje).")
+            ind_aviso.append("The camera changes scale (zoom or advance) and there is no reference at a depth similar to the subject's: "
+                             "its apparent growth cannot be told apart from that of a subject approaching (parallax).")
     else:
         s = 0 if abs(ln_use) < U["escala_debil"] else (1 if ln_use > 0 else -1)
         s_fuerte = abs(ln_use) >= U["escala_fuerte"]
@@ -228,19 +228,19 @@ def clasificar(muestras, refs=None, camara=None, camara_estatica=False, t0=None,
             prof_val = "acerca" if s > 0 else "aleja"
             if not mono_ok:
                 prof_val = "indeterminada"
-                ind_aviso.append("Tamaño o pies no son monótonos (la postura cambia la caja): no se declara profundidad.")
+                ind_aviso.append("Size or feet are not monotonic (posture changes the box): depth is not declared.")
         elif s != 0 and f == s:
             prof_val = "acerca" if s > 0 else "aleja"
-            ind_aviso.append("Cambio de tamaño débil (10-20 %): componente de profundidad posible pero leve.")
+            ind_aviso.append("Weak size change (10-20 %): depth component possible but slight.")
         elif s != 0 and f == 0:
             prof_val = "indeterminada"
-            ind_aviso.append("Solo hay un indicio de profundidad (tamaño); los pies no se mueven en el encuadre.")
+            ind_aviso.append("Only one depth cue (size); the feet do not move in the frame.")
         elif s == 0 and f != 0:
             prof_val = "indeterminada"
-            ind_aviso.append("Solo hay un indicio de profundidad (pies); el tamaño no cambia (puede ser inclinación de la cámara).")
+            ind_aviso.append("Only one depth cue (feet); the size does not change (it may be camera tilt).")
         else:
             prof_val = "indeterminada"
-            ind_aviso.append("Los indicios de profundidad se contradicen (tamaño y pies en sentidos opuestos).")
+            ind_aviso.append("The depth cues contradict each other (size and feet in opposite directions).")
         if comp == "ninguna" and prof_val in ("acerca", "aleja"):
             pass
         indicios["indicio_escala"] = {1: "acerca", -1: "aleja", 0: "estable"}[s]
@@ -249,12 +249,12 @@ def clasificar(muestras, refs=None, camara=None, camara_estatica=False, t0=None,
     clase = _clase(lateral_val, prof_val)
     conf = _confianza(len(ms), lateral_val, prof_val, comp, ind_aviso)
     if (comp == "ninguna" or "escala_esperada_si_quieto" in indicios) and conf == "alta":
-        conf = "media"  # sin compensación, o decisión basada en un modelo geométrico (suelo plano), no se declara «alta»
+        conf = "media"  # with no compensation, or a decision based on a geometric model (flat floor), "alta" is not declared
     if "escala_esperada_si_quieto" in indicios and prof_val in ("acerca", "aleja"):
-        conf = "baja"  # acercarse/alejarse «además» de la cámara depende del modelo de suelo plano: un solo tipo de indicio
+        conf = "baja"  # approaching/receding "in addition" to the camera depends on the flat-floor model: a single type of cue
     avisos += ind_aviso
     if prof_val == "indeterminada":
-        avisos.append("No inventes una dirección respecto a la cámara: describe solo el desplazamiento en el encuadre.")
+        avisos.append("Do not invent a direction relative to the camera: describe only the displacement in the frame.")
     nivel = "AMBIGUO" if (prof_val == "indeterminada" or lateral_val == "indeterminado") else "INFERENCIA_ESPACIAL"
     return {"t0": ms[0]["t"], "t1": ms[-1]["t"], "n_muestras": len(ms), "compensacion": comp,
             "encuadre": enc, "lateral": lateral_val, "profundidad": prof_val, "clase": clase,
@@ -263,9 +263,9 @@ def clasificar(muestras, refs=None, camara=None, camara_estatica=False, t0=None,
 
 
 def escala_esperada_sujeto(f_ref, y_sujeto, y_ref, y_horizonte):
-    """Modelo de cámara que AVANZA (pinhole, suelo plano, horizonte conocido): profundidad de un punto del suelo ∝ 1/(y - y_horizonte).
-    Si el sujeto está quieto, su crecimiento queda determinado por el de un objeto fijo sobre el mismo suelo aunque esté a otra
-    distancia:  f_sujeto = 1 / (1 - (1 - 1/f_ref) · (y_sujeto - y_h)/(y_ref - y_h)).  None si la geometría no es válida."""
+    """Model of a camera that ADVANCES (pinhole, flat floor, known horizon): depth of a floor point ∝ 1/(y - y_horizon).
+    If the subject is still, its growth is determined by that of a fixed object on the same floor even at a different
+    distance:  f_subject = 1 / (1 - (1 - 1/f_ref) · (y_subject - y_h)/(y_ref - y_h)).  None if the geometry is not valid."""
     ds, dr = y_sujeto - y_horizonte, y_ref - y_horizonte
     if ds <= 0.02 or dr <= 0.02 or f_ref <= 0:
         return None
@@ -282,7 +282,7 @@ def _interp_ref(rms, t, key):
 
 
 def _encuadre(ms):
-    """Hechos del encuadre (no interpretan): inicial, final y cambios."""
+    """Facts of the frame (they do not interpret): initial, final and changes."""
     a, b = ms[0], ms[-1]
     return {"cx_ini": round(a["cx"], 3), "cx_fin": round(b["cx"], 3), "pies_ini": round(a["pies"], 3),
             "pies_fin": round(b["pies"], 3), "h_ini": round(a["h"], 3), "h_fin": round(b["h"], 3),
@@ -311,7 +311,7 @@ def _clase(lat, prof):
 def _confianza(n, lat, prof, comp, avisos):
     if lat == "indeterminado" and prof == "indeterminada":
         return "baja"
-    if any("débil" in a or "leve" in a for a in avisos):
+    if any("Weak" in a or "slight" in a for a in avisos):
         return "baja"
     if prof == "indeterminada" or lat == "indeterminado":
         return "baja"
@@ -351,15 +351,15 @@ def muestras_de_pista(pid, pista):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("id")
-    ap.add_argument("--pista", help="pista de medidas/personas.json (p1, p2…)")
-    ap.add_argument("--muestras", help="JSON con muestras manuales (lista) en lugar de --pista")
+    ap.add_argument("--pista", help="track from medidas/personas.json (p1, p2…)")
+    ap.add_argument("--muestras", help="JSON with manual samples (list) instead of --pista")
     ap.add_argument("--t0", type=float)
     ap.add_argument("--t1", type=float)
-    ap.add_argument("--ref", action="append", default=[], help="archivo.json:nombre (referencias fijas medidas a mano)")
-    ap.add_argument("--camara-estatica", action="store_true", help="declara que la cámara no se mueve en este tramo (verificado)")
+    ap.add_argument("--ref", action="append", default=[], help="file.json:name (fixed references measured by hand)")
+    ap.add_argument("--camara-estatica", action="store_true", help="declares that the camera does not move in this stretch (verified)")
     ap.add_argument("--sin-camera-txt", action="store_true")
-    ap.add_argument("--horizonte", type=float, help="y del horizonte (0-1 del alto) para el modelo de paralaje con --ref a otra profundidad")
-    ap.add_argument("--auditor", help="n de iteración: guarda la medición en auditor/trayectorias-<n>.jsonl (ids TA#), separada de la del generador")
+    ap.add_argument("--horizonte", type=float, help="y of the horizon (0-1 of the height) for the parallax model with --ref at another depth")
+    ap.add_argument("--auditor", help="iteration n: saves the measurement in auditor/trayectorias-<n>.jsonl (ids TA#), separate from the generator's")
     ap.add_argument("--nota", default="")
     a = ap.parse_args()
     if a.pista:
@@ -367,7 +367,7 @@ def main():
     elif a.muestras:
         ms = json.load(open(a.muestras))
     else:
-        sys.exit("Indica --pista o --muestras")
+        sys.exit("Give --pista or --muestras")
     refs = {}
     for r in a.ref:
         f, _, n = r.partition(":")

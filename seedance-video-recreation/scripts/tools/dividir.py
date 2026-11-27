@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Divide un video largo en una PARTE (recorte) con su propio paquete de evidencia, para generar y auditar cada parte por separado.
+"""Splits a long video into a PART (clip) with its own evidence package, so each part can be generated and audited separately.
 
-Uso:  python3 tools/dividir.py <id-original> <t0> <t1> <id-parte>
-Crea evidencia/<id-parte>/ con clip.mp4 (recorte t0-t1 del original) y el paquete completo de evidencia del recorte
-(fichas, fotogramas, transcripción, cámara). meta.json lleva parte_de / offset_s para saber de qué tramo del original es.
+Usage:  python3 tools/dividir.py <original-id> <t0> <t1> <part-id>
+Creates evidencia/<part-id>/ with clip.mp4 (the t0-t1 cut of the original) and the clip's full evidence package
+(sheets, frames, transcript, camera). meta.json carries parte_de / offset_s to record which stretch of the original it is.
 Policy (R5): a video up to the clip limit (project.json video.max_clip_seconds, default 30 s) is one clip; a longer one is TRIMMED to the limit by removing only what is dispensable (never split into parts unless the user asks).
 """
 import sys, os, json, subprocess
@@ -20,4 +20,4 @@ print(r.stdout.strip() or r.stderr.strip())
 m = json.load(open(os.path.join(out, "meta.json")))
 m.update({"parte_de": oid, "offset_s": t0, "fin_original_s": t1, "source_original": meta["source"]})
 json.dump(m, open(os.path.join(out, "meta.json"), "w"), indent=2)
-print(f"Parte {pid}: {t0}-{t1} s del original ({m['duration_s']:.2f} s). Su VIDEO para auditar es {clip}")
+print(f"Part {pid}: {t0}-{t1} s of the original ({m['duration_s']:.2f} s). Its VIDEO to audit is {clip}")

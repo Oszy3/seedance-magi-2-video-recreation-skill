@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Genera el paquete de evidencia de un video para el auditor de prompts.
+"""Builds the evidence package of a video for the prompt auditor.
 
-Uso:
-    python3 tools/extract_evidence.py <video.mp4> <id-del-video> [--fps 4] [--out evidencia]
+Usage:
+    python3 tools/extract_evidence.py <video.mp4> <video-id> [--fps 4] [--out evidencia]
 
-Crea  evidencia/<id-del-video>/  con:
-    meta.json          duración, resolución, fps, si tiene audio
-    scenes.txt         instantes (s) de cortes de plano detectados
-    sheets/            fichas de contacto con el tiempo de cada fotograma escrito encima
-    frames/            fotogramas sueltos (JPG) a --fps, nombrados por tiempo (t_003.50.jpg)
-    audio.wav          audio mono 16 kHz
-    transcript.txt     transcripción con tiempos por palabra (si Whisper está disponible)
-    pitch.txt          tono medio (Hz) por segmento hablado, orientativo para género de la voz
-    LEEME.md           qué hay en el paquete y cómo leerlo
+Creates  evidencia/<video-id>/  with:
+    meta.json          duration, resolution, fps, whether it has audio
+    scenes.txt         times (s) of the detected shot cuts
+    sheets/            contact sheets with each frame's time written on it
+    frames/            single frames (JPG) at --fps, named by time (t_003.50.jpg)
+    audio.wav          mono 16 kHz audio
+    transcript.txt     transcript with per-word times (if Whisper is available)
+    pitch.txt          mean pitch (Hz) per spoken segment, a rough guide to the speaker's gender
+    LEEME.md           what is in the package and how to read it
 
-El paquete es evidencia OBJETIVA del video: no contiene interpretación.
-La carpeta evidencia/ está en .gitignore.
+The package is OBJECTIVE evidence of the video: it contains no interpretation.
+The evidencia/ folder is in .gitignore.
 """
 import argparse
 import glob
@@ -64,7 +64,7 @@ def make_sheets(frames, out_sheets, per_sheet=12, cols=4, width=360):
     try:
         from PIL import Image, ImageDraw
     except Exception:
-        return "PIL no disponible: no se generaron fichas de contacto (usa frames/)."
+        return "PIL not available: no contact sheets were generated (use frames/)."
     n = 0
     for start in range(0, len(frames), per_sheet):
         chunk = frames[start:start + per_sheet]
@@ -87,7 +87,7 @@ def make_sheets(frames, out_sheets, per_sheet=12, cols=4, width=360):
         t1 = os.path.basename(chunk[-1])[2:-4]
         sheet.save(os.path.join(out_sheets, f"sheet_{t0}-{t1}.jpg"), quality=88)
         n += 1
-    return f"{n} fichas generadas"
+    return f"{n} sheets generated"
 
 
 def scene_cuts(video):
@@ -135,11 +135,11 @@ for s in segs:
 def transcribe(wav, out_txt):
     py = find_whisper_python()
     if not py:
-        open(out_txt, "w").write("TRANSCRIPCIÓN NO DISPONIBLE: no hay faster-whisper en este entorno.\n"
-                                 "El auditor debe marcar los diálogos como NO VERIFICABLES.\n")
+        open(out_txt, "w").write("TRANSCRIPT NOT AVAILABLE: faster-whisper is not installed in this environment.\n"
+                                 "The auditor must mark the dialogue as NO VERIFICABLE (not verifiable).\n")
         return False
     r = run([py, "-c", WHISPER_SNIPPET, wav])
-    open(out_txt, "w").write(r.stdout + (("\nERRORES:\n" + r.stderr) if r.returncode else ""))
+    open(out_txt, "w").write(r.stdout + (("\nERRORS:\n" + r.stderr) if r.returncode else ""))
     return r.returncode == 0
 
 
@@ -149,7 +149,7 @@ def pitch_by_segment(wav, transcript_txt, out_txt):
         import numpy as np
         import wave
     except Exception:
-        open(out_txt, "w").write("numpy no disponible.\n")
+        open(out_txt, "w").write("numpy not available.\n")
         return
     segs = []
     for line in open(transcript_txt):
@@ -159,7 +159,7 @@ def pitch_by_segment(wav, transcript_txt, out_txt):
     with wave.open(wav) as w:
         sr = w.getframerate()
         x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float)
-    lines = ["Tono medio por segmento (orientativo: ~85-155 Hz suele ser voz masculina, ~165-255 Hz femenina)."]
+    lines = ["Mean pitch per segment (rough guide: ~85-155 Hz is usually a male voice, ~165-255 Hz a female voice)."]
     for a, b, text in segs:
         s = x[int(a * sr):int(b * sr)]
         f0s = []
@@ -172,7 +172,7 @@ def pitch_by_segment(wav, transcript_txt, out_txt):
             k = int(np.argmax(ac[lo:hi])) + lo
             if ac[0] and ac[k] / ac[0] > 0.4:
                 f0s.append(sr / k)
-        med = f"{float(np.median(f0s)):.0f} Hz ({len(f0s)} tramas)" if f0s else "sin estimación"
+        med = f"{float(np.median(f0s)):.0f} Hz ({len(f0s)} frames)" if f0s else "no estimate"
         lines.append(f"[{a:.2f}-{b:.2f}] {med}  \"{text}\"")
     open(out_txt, "w").write("\n".join(lines) + "\n")
 
@@ -186,10 +186,10 @@ def main():
     a = ap.parse_args()
 
     if not os.path.exists(a.video):
-        sys.exit(f"No existe el video: {a.video}")
+        sys.exit(f"Video not found: {a.video}")
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
-            sys.exit(f"Falta {tool}")
+            sys.exit(f"Missing tool: {tool}")
 
     out = os.path.join(a.out, a.video_id)
     os.makedirs(out, exist_ok=True)
@@ -203,6 +203,7 @@ def main():
     sheets_msg = make_sheets(frames, os.path.join(out, "sheets"))
 
     cuts = scene_cuts(a.video)
+    # Keep this line in Spanish: lint_extra.py looks for "ninguno" (= none) to know the take is continuous.
     open(os.path.join(out, "scenes.txt"), "w").write(
         "Cortes de plano detectados (s): " + (", ".join(f"{c:.2f}" for c in cuts) if cuts else "ninguno") + "\n")
 
@@ -214,27 +215,27 @@ def main():
         if tr_ok:
             pitch_by_segment(wav, os.path.join(out, "transcript.txt"), os.path.join(out, "pitch.txt"))
     else:
-        open(os.path.join(out, "transcript.txt"), "w").write("El video no tiene pista de audio.\n")
+        open(os.path.join(out, "transcript.txt"), "w").write("The video has no audio track.\n")
 
     cam = run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "measure_camera.py"),
                a.video, a.video_id, "--out", a.out])
     cam_ok = cam.returncode == 0
 
-    open(os.path.join(out, "LEEME.md"), "w").write(f"""# Paquete de evidencia: {a.video_id}
+    open(os.path.join(out, "LEEME.md"), "w").write(f"""# Evidence package: {a.video_id}
 
-Video original: `{meta['source']}`
-Duración: {meta['duration_s']:.2f} s · {meta['width']}x{meta['height']} · {meta['fps']} fps · audio: {meta['has_audio']}
+Original video: `{meta['source']}`
+Duration: {meta['duration_s']:.2f} s · {meta['width']}x{meta['height']} · {meta['fps']} fps · audio: {meta['has_audio']}
 
-- `sheets/`  fichas de contacto; cada celda lleva su tiempo en segundos. Empieza por aquí.
-- `frames/`  fotogramas individuales a {a.fps} fps; el nombre es el tiempo (`t_003.50.jpg` = 3.50 s). Para más detalle usa ffmpeg sobre el video original.
-- `scenes.txt`  cortes de plano.
-- `camera.txt`  movimiento de cámara estimado (pan, inclinación, zoom) cada 0.5 s: medido={cam_ok}. Orientativo; contrástalo con un objeto fijo.
-- `transcript.txt` / `pitch.txt`  diálogo con tiempos por palabra y tono medio de la voz (si Whisper estaba disponible: {tr_ok}).
+- `sheets/`  contact sheets; each cell carries its time in seconds. Start here.
+- `frames/`  single frames at {a.fps} fps; the name is the time (`t_003.50.jpg` = 3.50 s). For more detail run ffmpeg on the original video.
+- `scenes.txt`  shot cuts.
+- `camera.txt`  estimated camera movement (pan, tilt, zoom) every 0.5 s: measured={cam_ok}. Rough guide; check it against a fixed object.
+- `transcript.txt` / `pitch.txt`  dialogue with per-word times and mean pitch of the voice (if Whisper was available: {tr_ok}).
 - {sheets_msg}
 
-Esto es evidencia objetiva; no incluye interpretación. Toda afirmación sobre el video debe poder señalarse aquí o en el video original.
+This is objective evidence; it contains no interpretation. Every claim about the video must be traceable to this package or to the original video.
 """)
-    print(f"OK -> {out}  ({len(frames)} fotogramas; {sheets_msg}; transcripción: {tr_ok}; cortes: {len(cuts)})")
+    print(f"OK -> {out}  ({len(frames)} frames; {sheets_msg}; transcript: {tr_ok}; cuts: {len(cuts)})")
 
 
 if __name__ == "__main__":

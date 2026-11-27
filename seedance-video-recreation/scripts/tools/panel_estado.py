@@ -1,12 +1,13 @@
-"""Estado del proyecto en JSON para el panel de Claude Code (mod seedance-panel).
+"""Project state as JSON for the optional Claude Code panel (seedance-panel mod).
 
-Uso:  py -X utf8 tools/panel_estado.py [--lote N] [--con-prompt] | --lint <id>...   (por defecto el texto del prompt va vacío: pesa ~13 KB por video;
-      el panel lo pide aparte con  --prompt <id>  cuando se abre o se copia un video)
-      --entrega <id>          texto de evidencia/<id>/entrega.md (el resumen en español de la entrega)
-      --copiado <id>          guarda el texto actual como «lo que copiaste» (evidencia/<id>/copia-panel.txt)
-      --cambios <id> [sha12]  JSON con las frases que cambiaron respecto a tu copia (o a la versión guardada con ese sha, o a la
-                              versión anterior), cada una con su traducción al español si está el traductor de la hoja de revisión
-Sale por stdout: {"lote", "lotes", "cola", "videos": [...]}. Solo escribe cachés en evidencia/<id>/ (lint, copia, traducciones).
+Usage:  py -X utf8 tools/panel_estado.py [--lote N] [--con-prompt] | --lint <id>...   (by default the prompt text is left empty: it weighs ~13 KB per video;
+      the panel asks for it separately with  --prompt <id>  when a video is opened or copied)
+      --entrega <id>          text of evidencia/<id>/entrega.md (the delivery summary in the user's language)
+      --copiado <id>          saves the current text as "what you copied" (evidencia/<id>/copia-panel.txt)
+      --cambios <id> [sha12]  JSON with the sentences that changed compared with your copy (or with the saved version with that sha, or
+                              with the previous version), each with its translation if the review sheet's translator is installed
+Writes to stdout: {"lote", "lotes", "cola", "videos": [...]}. Only writes caches in evidencia/<id>/ (lint, copy, translations).
+The panel UI is Spanish, so the human-readable values it displays (stage text, "claro"/"oscuro", seal states) stay in Spanish.
 """
 import glob
 import json
@@ -21,8 +22,8 @@ ID_RX = re.compile(r"^lote(\d+)-v(\d+)(-r\d*)?$")
 
 
 def _catalogo():
-    """{id: entrada} de catalogo/catalogo.json. Una entrada puede traer «lote» y «num» propios (R136: campaña del sábado,
-    videos de los lotes 17 y 18 reagrupados en el 19 sin renombrar ids); si no, vale el lote y número del id."""
+    """{id: entry} from catalogo/catalogo.json. An entry may carry its own "lote" and "num" (videos regrouped into another batch
+    without renaming ids); otherwise the batch and number come from the id."""
     try:
         with open(C.P("catalogo", "catalogo.json"), encoding="utf-8") as f:
             return {e["id"]: e for e in json.load(f)}
@@ -40,12 +41,12 @@ def lote_num(pid):
 
 
 def etapa(pid, sello, entregado):
-    """Progreso del ciclo de auditoría según los archivos que existen (máx. C.MAX_ITER auditorías)."""
+    """Progress of the audit cycle according to the files that exist (at most C.MAX_ITER audits)."""
     e = lambda *a: os.path.exists(C.ev(pid, *a))  # noqa: E731
     mx = C.max_iter(pid) if hasattr(C, "max_iter") else C.MAX_ITER
     if sello:
         it = sello.get("iteracion", mx)
-        mx = max(mx, it)  # auditorías forzadas por el usuario (CICLO_FORZAR) superan el máximo
+        mx = max(mx, it)  # audits forced by the user (CICLO_FORZAR) exceed the maximum
         return {"iter": it, "max": mx, "pct": 100, "etapa": f"Sellado en la auditoría {it} de {mx}"}
     n = 0
     for k in range(1, 10):
@@ -73,15 +74,15 @@ def etapa(pid, sello, entregado):
     return {"iter": n, "max": mx, "pct": pct, "etapa": f"Auditoría {n} de {mx} · {txt}"}
 
 
-AFIRM_RX = re.compile(r"^\|\s*(A\+?\d+)\s*\|\s*(?:(?:S[ÍI]|NO)\s*\|\s*)?([A-Z_]+)\s*(?:\([^)]*\))?\s*\|", re.M)  # tabla Opus (A|estado) y Fable (A|crítica|estado (matiz))
+AFIRM_RX = re.compile(r"^\|\s*(A\+?\d+)\s*\|\s*(?:(?:S[ÍI]|NO)\s*\|\s*)?([A-Z_]+)\s*(?:\([^)]*\))?\s*\|", re.M)  # Opus table (A|state) and Fable table (A|critical|state (nuance))
 
 
 def fidelidad(pid, cur_sha):
-    """Fidelidad al video según la tabla AFIRMACIONES del último informe del auditor (protocolo v2).
+    """Fidelity to the video according to the AFIRMACIONES table of the auditor's last report.
 
-    pct = respaldadas / (respaldadas + contradichas + insuficientes). Si el prompt cambió después de esa auditoría
-    (sha distinto), las contradichas e insuficientes cuentan como «corregidas sin re-auditar» (parte rayada de la barra).
-    Sin informe o sin tabla: None (la barra queda vacía con «—»)."""
+    pct = supported / (supported + contradicted + insufficient). If the prompt changed after that audit (different sha),
+    the contradicted and insufficient ones count as "fixed without re-audit" (the hatched part of the bar).
+    No report or no table: None (the bar stays empty with a dash)."""
     informes = glob.glob(C.ev(pid, "auditor", "informe-[0-9]*.md"))
     if not informes:
         return None
@@ -105,7 +106,7 @@ def fidelidad(pid, cur_sha):
 
 
 def lint_cache(pid, cur12):
-    """Resultado del lint guardado para este texto exacto (evidencia/<id>/lint-panel.json) o None si falta o está viejo."""
+    """Lint result saved for this exact text (evidencia/<id>/lint-panel.json), or None if missing or stale."""
     try:
         with open(C.ev(pid, "lint-panel.json"), encoding="utf-8") as f:
             d = json.load(f)
@@ -115,7 +116,7 @@ def lint_cache(pid, cur12):
 
 
 def lintear(pid):
-    """Corre el lint (~0,5 s) y lo guarda por sha. Devuelve el resumen."""
+    """Runs the lint (~0.5 s) and caches it by sha. Returns the summary."""
     import lint_prompt as LP
     try:
         block = C.block_of(pid)
@@ -128,7 +129,7 @@ def lintear(pid):
     try:
         res = LP.lint(pid, root=C.ROOT)
     except Exception as err:  # noqa: BLE001
-        res = [("LINT", "ERROR", f"el lint falló: {err}")]
+        res = [("LINT", "ERROR", f"the lint failed: {err}")]
     errs = [r for r in res if r[1] == "ERROR"]
     d = {"sha": cur12, "errores": len(errs), "avisos": len(res) - len(errs), "items": [f"{c}: {m}"[:160] for c, l, m in errs][:6]}
     try:
@@ -140,8 +141,8 @@ def lintear(pid):
 
 
 def veredictos():
-    """{id: {"veredicto", "corregido"}} del último intento de cada video en catalogo/resultados.json (el registro del panel
-    Resultados; tools/resultados.py). Solo lectura."""
+    """{id: {"veredicto", "corregido"}} of each video's last attempt in catalogo/resultados.json (the Results panel's record;
+    tools/resultados.py). Read-only."""
     try:
         with open(C.P("catalogo", "resultados.json"), encoding="utf-8") as f:
             d = json.load(f)
@@ -159,7 +160,7 @@ VER = veredictos()
 
 
 def original(pid):
-    """Ruta del video original (meta.json → source) si el archivo sigue ahí; si no, cadena vacía."""
+    """Path of the original video (meta.json -> source) if the file is still there; otherwise an empty string."""
     try:
         src = json.loads(C.read(C.ev(pid, "meta.json"), "{}") or "{}").get("source", "")
         return src if src and os.path.exists(src) else ""
@@ -168,12 +169,12 @@ def original(pid):
 
 
 def _norm(texto):
-    """El texto como lo deja C.block_of: sin espacios al final de cada línea ni líneas vacías en los extremos."""
+    """The text as C.block_of leaves it: no trailing spaces on each line and no empty lines at the ends."""
     return "\n".join(l.rstrip() for l in texto.strip().splitlines())
 
 
 def frases(texto):
-    """Las frases de un bloque, línea por línea (mismo corte que la hoja de revisión)."""
+    """The sentences of a block, line by line (same splitting as the review sheet)."""
     import revision as RV
     out = []
     for l in texto.splitlines():
@@ -183,9 +184,9 @@ def frases(texto):
 
 
 def base_de_cambios(pid, actual, sha12=""):
-    """(texto, etiqueta) contra el que se compara el prompt actual, o ("", motivo) si no hay con qué.
-    1) lo que copiaste desde el panel (copia-panel.txt); 2) la versión guardada cuyo sha empieza por sha12 (lo que el panel
-    recuerda que copiaste antes de existir la copia); 3) la última versión guardada distinta del texto actual."""
+    """(text, label) the current prompt is compared against, or ("", reason) if there is nothing to compare with.
+    1) what you copied from the panel (copia-panel.txt); 2) the saved version whose sha starts with sha12 (what the panel
+    remembers you copied before the copy file existed); 3) the latest saved version that differs from the current text."""
     copia = _norm(C.read(C.ev(pid, "copia-panel.txt")))
     if copia:
         return copia, "tu última copia"
@@ -203,7 +204,7 @@ def base_de_cambios(pid, actual, sha12=""):
 
 
 def comparar(antes, ahora):
-    """Grupos de frases que cambiaron entre dos textos: [{"antes": [...], "ahora": [...]}] en el orden del texto."""
+    """Groups of sentences that changed between two texts: [{"antes": [...], "ahora": [...]}] in text order."""
     import difflib
     a, b = frases(antes), frases(ahora)
     return [{"antes": a[i1:i2], "ahora": b[j1:j2]}
@@ -214,8 +215,8 @@ MAX_GRUPOS = 30
 
 
 def cambios(pid, sha12=""):
-    """Qué cambió en el prompt respecto a lo que copiaste. Las frases van en inglés (literales) y en español (traductor de la
-    hoja de revisión, misma caché); sin traductor, «es» va vacío y el panel muestra el inglés."""
+    """What changed in the prompt compared with what you copied. Sentences go in English (literal) and translated (the review
+    sheet's translator, same cache); without a translator "es" is empty and the panel shows the English."""
     try:
         actual = C.block_of(pid)
     except Exception:  # noqa: BLE001
@@ -259,7 +260,7 @@ def pendientes():
 
 
 def _tema_windows():
-    """Tema de aplicaciones de Windows: «claro» u «oscuro» (sin dato: oscuro)."""
+    """Windows apps theme: "claro" (light) or "oscuro" (dark); no data: oscuro."""
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
@@ -269,7 +270,7 @@ def _tema_windows():
 
 
 def tema_de_config(texto):
-    """El tema que dice el config.json de la app Claude: «claro», «oscuro» o None si sigue al sistema o no lo dice."""
+    """The theme stated by the Claude app's config.json: "claro", "oscuro", or None if it follows the system or does not say."""
     try:
         modo = str(json.loads(texto).get("userThemeMode", "")).lower()
     except (ValueError, AttributeError):
@@ -278,11 +279,10 @@ def tema_de_config(texto):
 
 
 def tema_app():
-    """«oscuro» o «claro»: el tema de la app Claude de escritorio (su config.json, clave userThemeMode) y, si la app sigue
-    al sistema o no se encuentra su configuración, el de Windows. El vidrio del panel es transparente y elige la letra
-    (blanca u oscura) con este dato; el usuario puede fijarlo a mano en el panel. Solo lectura.
-    (15-nov: se guiaba solo por Windows; el usuario tiene Windows en oscuro y la app en claro, y el panel salió en blanco
-    sobre blanco.)"""
+    """'oscuro' or 'claro': the theme of the Claude desktop app (its config.json, key userThemeMode) and, if the app follows
+    the system or its configuration is not found, the Windows one. The panel's glass is transparent and picks the text
+    colour (white or dark) from this value; the user can also set it by hand in the panel. Read-only. (Windows alone is
+    not enough: Windows can be dark while the app is light.)"""
     local = os.environ.get("LOCALAPPDATA", "")
     roaming = os.environ.get("APPDATA", "")
     rutas = glob.glob(os.path.join(local, "Claude-Data", "*", "config.json")) + [os.path.join(roaming, "Claude", "config.json")]
@@ -299,7 +299,7 @@ def tema_app():
 
 
 def consumo():
-    """Resumen del consumo del agente principal en la transcripción más reciente del proyecto (solo lectura)."""
+    """Summary of the main agent's consumption in the project's most recent transcript (read-only)."""
     try:
         fs = glob.glob(os.path.expanduser("~/.claude/projects/*seedance*/*.jsonl"))
         f = max(fs, key=os.path.getmtime)
@@ -330,9 +330,8 @@ DUR_RX = re.compile(r"(\d+(?:\.\d+)?) seconds long")
 
 
 def duracion(pid, txt):
-    """Segundos del video que se va a generar: lo que declara el prompt («N seconds long»); si no lo dice, la duración del
-    catálogo y, en último caso, la del original. El panel ordena con esto los videos que faltan por generar (15-nov: con la
-    cola de Higgsfield a ~6 h por video, el usuario genera primero los más largos)."""
+    """Seconds of the video to be generated: what the prompt declares ("N seconds long"); if it does not say, the catalog's
+    duration and, as a last resort, the original's. The panel sorts the videos still to generate with this."""
     m = DUR_RX.search(txt)
     if m:
         return float(m[1])
@@ -424,7 +423,7 @@ def main():
             ids.append(pid)
     lotes = sorted({lote_num(i)[0] for i in ids})
     lote = int(a[a.index("--lote") + 1]) if "--lote" in a else (lotes[-1] if lotes else 0)
-    # un video por número: si hay varias versiones (p. ej. -r y -r2), la más reciente
+    # one video per number: if there are several versions (e.g. -r and -r2), the most recent
     elegidos = {}
     for pid in ids:
         l, n = lote_num(pid)

@@ -136,7 +136,7 @@ class TestTraduccion(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as d:
                 tr, aviso = RV.traducir(["she walks left."], os.path.join(d, "c.json"))
-            self.assertEqual(tr, {}); self.assertIn("traductor", aviso)
+            self.assertEqual(tr, {}); self.assertIn("translator", aviso)
         finally:
             RV.VENV_TR = old
 

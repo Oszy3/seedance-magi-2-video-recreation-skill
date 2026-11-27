@@ -30,11 +30,11 @@ class Validacion(unittest.TestCase):
 
     def test_profundidad_categorica_exige_medicion_aunque_haya_dos_indicios(self):
         e = entrada(med=None, indicios=("escala x1.5", "pies +0.12"))
-        self.assertTrue(any("exige una medición" in x for x in RG.validar_entrada(e)))
+        self.assertTrue(any("requires a measurement" in x for x in RG.validar_entrada(e)))
 
     def test_lateral_categorico_con_un_solo_indicio_sin_medicion(self):
         e = entrada(prof="estable", lateral="der", med=None, indicios=("cx +0.3",))
-        self.assertTrue(any("un solo indicio" in x for x in RG.validar_entrada(e)))
+        self.assertTrue(any("a single cue" in x for x in RG.validar_entrada(e)))
 
     def test_categorica_con_un_indicio_pero_medicion_vale(self):
         e = entrada(indicios=("escala x1.5",))
@@ -53,13 +53,13 @@ class Validacion(unittest.TestCase):
         self.assertTrue(any("INFERENCIA_ESPACIAL" in x for x in RG.validar_entrada(e, {"T1": medida()})))
 
     def test_medicion_inexistente(self):
-        self.assertTrue(any("no existe" in x for x in RG.validar_entrada(entrada(med="T9"), {"T1": medida()})))
+        self.assertTrue(any("does not exist" in x for x in RG.validar_entrada(entrada(med="T9"), {"T1": medida()})))
 
     def test_medicion_de_ventana_estrecha_no_respalda_un_intervalo_largo(self):
         """El generador mide 4.9-5.4 s (hacia la cámara) y lo extiende a 4.3-5.4 s, donde en realidad va en diagonal."""
         e = entrada(t0=4.3, t1=5.4)
         errs = RG.validar_entrada(e, {"T1": medida("T1", "ninguno", "acerca", t0=4.9, t1=5.4)})
-        self.assertTrue(any("cubre solo" in x for x in errs))
+        self.assertTrue(any("covers only" in x for x in errs))
         self.assertEqual(RG.validar_entrada(entrada(t0=4.9, t1=5.4), {"T1": medida("T1", "ninguno", "acerca", t0=4.9, t1=5.4)}), [])
 
     def test_vocabulario(self):
@@ -145,7 +145,7 @@ class AfirmacionesProfundidad(unittest.TestCase):
         reg = {"entradas": [entrada(prof="indeterminada", conf="insuficiente", med=None, nivel="AMBIGUO", ambiguo=("x",))]}
         ok, motivo = RG.soporte(af, reg, {})
         self.assertFalse(ok)
-        self.assertIn("no respalda", motivo)
+        self.assertIn("does not support", motivo)
 
     def test_soporte_rechaza_hacia_la_camara_si_hay_componente_lateral(self):
         af = RG.afirmaciones_profundidad(PROMPT_BLOQUE)[0]
@@ -159,14 +159,14 @@ class AfirmacionesProfundidad(unittest.TestCase):
         reg = {"entradas": [entrada(lateral="ninguno", prof="acerca", conf="alta", med=None, indicios=("escala", "pies"))]}
         ok, motivo = RG.soporte(af, reg, {})
         self.assertFalse(ok)
-        self.assertIn("exige una medición", motivo)
+        self.assertIn("requires a measurement", motivo)
 
     def test_soporte_exige_cubrir_la_ventana_de_la_afirmacion(self):
         af = RG.afirmaciones_profundidad(PROMPT_BLOQUE)[0]          # ventana 2.0-4.0 s
         reg = {"entradas": [entrada(t0=3.2, t1=4.0, lateral="ninguno", prof="acerca", conf="alta", med="T1")]}
         ok, motivo = RG.soporte(af, reg, {"T1": medida("T1", "ninguno", "acerca", t0=3.2, t1=4.0)})
         self.assertFalse(ok)
-        self.assertIn("solo respalda", motivo)
+        self.assertIn("only supports", motivo)
 
     def test_soporte_acepta_con_medicion_confirmada(self):
         af = RG.afirmaciones_profundidad(PROMPT_BLOQUE)[0]
@@ -178,7 +178,7 @@ class AfirmacionesProfundidad(unittest.TestCase):
         reg = {"entradas": [entrada(lateral="ninguno", prof="acerca", conf="alta", med="T1")]}
         ok, motivo = RG.soporte(af, reg, {"T1": medida("T1", "ninguno", "estable")})
         self.assertFalse(ok)
-        self.assertIn("medición", motivo)
+        self.assertIn("measurement", motivo)
 
 
 class LintE11(unittest.TestCase):
@@ -205,7 +205,7 @@ class LintE11(unittest.TestCase):
     def test_sin_registro_es_error(self):
         r = self._e11(self._raiz())
         self.assertTrue(r and r[0][1] == "ERROR")
-        self.assertIn("profundidad", r[0][2])
+        self.assertIn("depth", r[0][2])
 
     def test_legado_es_aviso(self):
         r = self._e11(self._raiz(legado=True))
@@ -218,13 +218,13 @@ class LintE11(unittest.TestCase):
     def test_registro_que_contradice_su_propia_medicion_es_error(self):
         reg = {"fuente": "generador", "entradas": [entrada(lateral="ninguno", prof="acerca", conf="alta", med="T1")]}
         r = [x for x in LP.lint("x", root=self._raiz(reg, [medida("T1", "der", "acerca")])) if x[0] == "E12"]
-        self.assertTrue(r and "contradice su propia medición" in r[0][2])
+        self.assertTrue(r and "contradicts its own measurement" in r[0][2])
 
     def test_registro_indeterminado_obliga_a_redaccion_neutra(self):
         reg = {"fuente": "generador", "entradas": [entrada(prof="indeterminada", conf="insuficiente", med=None, nivel="AMBIGUO", ambiguo=("no se distingue",))]}
         r = self._e11(self._raiz(reg))
         self.assertTrue(r and r[0][1] == "ERROR")
-        self.assertIn("redacción neutra", r[0][2])
+        self.assertIn("neutral wording", r[0][2])
 
 
 class Errores(unittest.TestCase):

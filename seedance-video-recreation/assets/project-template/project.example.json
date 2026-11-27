@@ -1,5 +1,5 @@
 {
-  "_comment": "Copy as project.json in the project root. Defaults are tuned for a Claude Pro plan: one full audit per video with Opus at high effort, one video at a time.",
+  "_comment": "Copy as project.json in the project root. Defaults are tuned for a Claude Pro plan: one full audit per video with Opus at high effort, one video at a time. user_language: the language Claude uses with you (\"en\", \"es\" or any other); prompts are always written in English.",
   "audit": {
     "max_audits": 1,
     "auditor_model": "opus",
@@ -11,5 +11,6 @@
   },
   "video": {
     "max_clip_seconds": 30
-  }
+  },
+  "user_language": "en"
 }

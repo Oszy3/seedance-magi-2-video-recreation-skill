@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Catálogo único de videos (códigos DEP-### / ROL-###) + hoja de contactos con marcado bien/malo.
+"""Single catalog of videos (codes DEP-### / ROL-###) + a contact sheet where the user marks each video good/bad.
 
-Uso:
-  py tools/catalogo.py agregar <id> <DEP|ROL> [--oficio "Profesora"] [--original ruta.mp4] [--desc "una línea"]
+Usage:
+  py tools/catalogo.py agregar <id> <DEP|ROL> [--oficio "Teacher"] [--original path.mp4] [--desc "one line"]
   py tools/catalogo.py listar [--cat DEP|ROL]
-  py tools/catalogo.py buscar <codigo|id>          # traduce código <-> id interno
-  py tools/catalogo.py estado <codigo> <estado>    # pendiente|prompt listo|auditado|entregado|lanzado|generado|rehacer
-  py tools/catalogo.py html                        # catalogo/catalogo.html (+ miniaturas)
+  py tools/catalogo.py buscar <code|id>            # maps code <-> internal id
+  py tools/catalogo.py estado <code> <state>       # pendiente|prompt listo|auditado|entregado|lanzado|generado|rehacer
+  py tools/catalogo.py html                        # catalogo/catalogo.html (+ thumbnails)
 
-El código (DEP-001, ROL-014…) es la etiqueta permanente que ve el usuario. El id interno (loteN-vK-r) NO cambia:
-las herramientas (panel, lint, errores) dependen de él. Los videos nuevos siguen recibiendo id interno loteN-vK-r
-(N = tanda de entrada) y un código nuevo; el usuario solo habla de códigos.
-Numeración por categoría, en el orden en que el usuario pasa los videos.
+The code (DEP-001, ROL-014...) is the permanent label the user sees. The internal id (loteN-vK-r) does NOT change:
+the tools (panel, lint, error log) depend on it. New videos keep getting an internal id loteN-vK-r
+(N = intake batch) and a new code; the user only talks in codes.
+Numbering is per category, in the order in which the user hands the videos over.
 """
 import argparse, html, json, os, re, subprocess, sys
 
@@ -19,7 +19,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 JSON = os.path.join(ROOT, "catalogo", "catalogo.json")
 HTML = os.path.join(ROOT, "catalogo", "catalogo.html")
 THUMBS = os.path.join(ROOT, "catalogo", "miniaturas")
-ESTADOS = ["pendiente", "prompt listo", "auditado", "entregado", "lanzado", "generado", "rehacer"]  # los dos últimos los pone tools/resultados.py
+ESTADOS = ["pendiente", "prompt listo", "auditado", "entregado", "lanzado", "generado", "rehacer"]  # the last two are set by tools/resultados.py
 
 
 def cargar():
@@ -75,7 +75,7 @@ def original(pid):
 def cmd_agregar(a):
     data = cargar()
     if any(e["id"] == a.id for e in data):
-        sys.exit(f"{a.id} ya está en el catálogo")
+        sys.exit(f"{a.id} is already in the catalog")
     n = 1 + max([int(e["codigo"].split("-")[1]) for e in data if e["categoria"] == a.cat] or [0])
     es, en = titulos(a.id)
     e = {"codigo": f"{a.cat}-{n:03d}", "categoria": a.cat, "oficio": a.oficio or ("" if a.cat == "ROL" else "Deporte"),
@@ -98,19 +98,19 @@ def cmd_buscar(a):
         if a.x.upper() == e["codigo"] or a.x == e["id"]:
             print(json.dumps(e, ensure_ascii=False, indent=1))
             return
-    sys.exit("no encontrado")
+    sys.exit("not found")
 
 
 def cmd_estado(a):
     if a.estado not in ESTADOS:
-        sys.exit("estado válido: " + ", ".join(ESTADOS))
+        sys.exit("valid state: " + ", ".join(ESTADOS))
     data = cargar()
     for e in data:
         if e["codigo"] == a.codigo.upper():
             e["estado"] = a.estado
             guardar(data)
             return print(e["codigo"], "->", a.estado)
-    sys.exit("código no encontrado")
+    sys.exit("code not found")
 
 
 def miniatura(e):
@@ -122,8 +122,8 @@ def miniatura(e):
     return "miniaturas/" + e["codigo"] + ".jpg" if os.path.exists(out) else ""
 
 
-PLANTILLA = """<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Catálogo de videos</title><style>
+PLANTILLA = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video catalog</title><style>
 :root{--bg:#f6f6f4;--fg:#1b1b1b;--card:#fff;--bd:#d8d8d2;--ok:#1d7a3a;--mal:#b3261e;--mut:#666}
 @media(prefers-color-scheme:dark){:root{--bg:#161616;--fg:#eee;--card:#222;--bd:#3a3a3a;--mut:#999}}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif;padding:16px}
@@ -134,10 +134,10 @@ button.on{background:var(--fg);color:var(--bg)}.grid{display:grid;grid-template-
 .c.bien{border-color:var(--ok)}.c.malo{border-color:var(--mal)}.c img{height:150px;border-radius:6px;background:#000}
 .t{flex:1;min-width:140px}.cod{font-weight:700;font-size:17px}.mut{color:var(--mut);font-size:13px}.d{font-size:13px;margin:4px 0}
 .m{width:100%}.m label{margin-right:12px}.m textarea{width:100%;box-sizing:border-box;margin-top:4px;font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px}
-</style></head><body><h1>Catálogo de videos</h1>
-<div class="bar"><button data-f="">Todos</button><button data-f="DEP">Deportes</button><button data-f="ROL">Rol</button>
-<select id="r"><option value="">Cualquier resultado</option><option>pendiente</option><option>bien</option><option>malo</option></select>
-<input type="search" id="q" placeholder="Buscar código o título"><button id="x">Exportar malos</button><span class="mut" id="n"></span></div>
+</style></head><body><h1>Video catalog</h1>
+<div class="bar"><button data-f="">All</button><button data-f="DEP">Sports</button><button data-f="ROL">Roles</button>
+<select id="r"><option value="">Any result</option><option value="pendiente">pending</option><option value="bien">good</option><option value="malo">bad</option></select>
+<input type="search" id="q" placeholder="Search code or title"><button id="x">Export bad ones</button><span class="mut" id="n"></span></div>
 <div class="grid" id="g"></div>
 <script>
 const D=__DATA__;let fc="";
@@ -149,17 +149,17 @@ if(fc&&e.categoria!==fc)return;if(r&&s.r!==r)return;if(q&&!(e.codigo+" "+e.titul
 const c=document.createElement("div");c.className="c "+(s.r==="pendiente"?"":s.r);
 c.innerHTML=(e.mini?`<img src="${e.mini}" alt="${e.codigo}">`:"")+`<div class="t"><div class="cod">${e.codigo}</div><div>${e.titulo}</div>
 <div class="mut">${e.oficio} · ${e.duracion_s||"?"} s · ${e.estado} · ${e.id}</div><div class="d">${e.descripcion||""}</div></div>
-<div class="m"><label><input type="radio" name="${e.codigo}" value="bien" ${s.r==="bien"?"checked":""}> Bien</label>
-<label><input type="radio" name="${e.codigo}" value="malo" ${s.r==="malo"?"checked":""}> Malo</label>
-<label><input type="radio" name="${e.codigo}" value="pendiente" ${s.r==="pendiente"?"checked":""}> Sin ver</label>
-<textarea rows="2" placeholder="Qué salió mal (si es malo)">${s.nota||""}</textarea></div>`;
+<div class="m"><label><input type="radio" name="${e.codigo}" value="bien" ${s.r==="bien"?"checked":""}> Good</label>
+<label><input type="radio" name="${e.codigo}" value="malo" ${s.r==="malo"?"checked":""}> Bad</label>
+<label><input type="radio" name="${e.codigo}" value="pendiente" ${s.r==="pendiente"?"checked":""}> Not seen</label>
+<textarea rows="2" placeholder="What went wrong (if bad)">${s.nota||""}</textarea></div>`;
 c.querySelectorAll("input").forEach(i=>i.onchange=()=>{S[e.codigo]=Object.assign(S[e.codigo]||{nota:""},{r:i.value});save();draw()});
 c.querySelector("textarea").oninput=ev=>{S[e.codigo]=Object.assign(S[e.codigo]||{r:"pendiente"},{nota:ev.target.value});save()};
 g.appendChild(c)});document.getElementById("n").textContent=n+" videos"}
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{fc=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));draw()});
 document.getElementById("q").oninput=draw;document.getElementById("r").onchange=draw;
-document.getElementById("x").onclick=()=>{const L=D.filter(e=>(S[e.codigo]||{}).r==="malo").map(e=>`- ${e.codigo} (${e.id}) «${e.titulo}»: ${S[e.codigo].nota||"(sin nota)"}`);
-const b=new Blob(["# Videos marcados como malos\\n\\n"+(L.join("\\n")||"(ninguno)")+"\\n"],{type:"text/markdown"});
+document.getElementById("x").onclick=()=>{const L=D.filter(e=>(S[e.codigo]||{}).r==="malo").map(e=>`- ${e.codigo} (${e.id}) «${e.titulo}»: ${S[e.codigo].nota||"(no note)"}`);
+const b=new Blob(["# Videos marked as bad\\n\\n"+(L.join("\\n")||"(none)")+"\\n"],{type:"text/markdown"});
 const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="videos-malos.md";a.click()};
 document.querySelector('[data-f=""]').classList.add("on");draw();
 </script></body></html>"""
@@ -172,7 +172,7 @@ def cmd_html(_):
     os.makedirs(os.path.dirname(HTML), exist_ok=True)
     with open(HTML, "w", encoding="utf-8") as f:
         f.write(PLANTILLA.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
-    print("escrito", HTML, f"({len(data)} videos)")
+    print("written", HTML, f"({len(data)} videos)")
 
 
 def main():

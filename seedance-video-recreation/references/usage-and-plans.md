@@ -14,6 +14,7 @@ Everything that costs usage is configurable in `project.json`. The defaults are 
 | `audit.max_parallel` | `1` | videos audited at the same time |
 | `audit.offer_extra_below` | `80` | if the last audit's fidelity is below this %, Claude offers ONE more audit (only with your yes) |
 | `video.max_clip_seconds` | `30` | longest clip your Seedance platform accepts |
+| `user_language` | `en` | language Claude uses with you (`en`, `es` or any other); prompts are always English |
 
 **At the start of a project, show the user these defaults and ask whether they want to change them** (number of audits, auditor model and effort, spot-audit model). Do not raise them on your own.
 

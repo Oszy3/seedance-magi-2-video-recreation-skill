@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Pre-pasos de un video en UNA sola llamada (consumo: cada llamada del generador relee todo su contexto).
+"""Pre-steps of a video in ONE call (cost: every generator call re-reads its whole context).
 
-Uso:  py tools/preparar.py <id> [--t0 A --t1 B] [--sin-audio] [--sin-gemini]
-Ejecuta en orden, sin que el generador gaste una llamada por paso:
+Usage:  py tools/preparar.py <id> [--t0 A --t1 B] [--sin-audio] [--sin-gemini]
+Runs, in order, without the generator spending one call per step:
   1. ciclo.py medir <id>          -> medidas/personas.json, auto-trayectorias.md
-  2. prepaso.py <id>              -> medidas/partitura.md (venv con MediaPipe)
-  3. inicio.py <id> --todo        -> verif/inicio-*.jpg, verif/ventana-*.jpg y verif/ventanas.md (registro R80)
-  4. audiopaso.py <id>            -> medidas/audio-mejorado.md (venv con Whisper/Demucs/YAMNet; ~1-2 min)
-  5. gemini_video.py describir    -> gemini.md (R140: Gemini ve y oye el video entero y cuenta la escena; OPCIONAL: sin
-                                     clave GEMINI_API_KEY o si Gemini se niega, se omite y el resto sigue igual)
-Un paso que falla no detiene los demás: se anota y se declara. Imprime un resumen corto (rutas y estado), nunca el contenido.
-Hay que LEER después: la partitura, las ventanas (verif/ventana-*.jpg), el audio mejorado y gemini.md; este script solo los
-produce. gemini.md es un TESTIGO, no una medida: lo que diga y no coincida con las mediciones se pregunta al usuario.
+  2. prepaso.py <id>              -> medidas/partitura.md (venv with MediaPipe)
+  3. inicio.py <id> --todo        -> verif/inicio-*.jpg, verif/ventana-*.jpg and verif/ventanas.md (R80 log)
+  4. audiopaso.py <id>            -> medidas/audio-mejorado.md (venv with Whisper/Demucs/YAMNet; ~1-2 min)
+  5. gemini_video.py describir    -> gemini.md (Gemini watches and listens to the whole video and tells the scene; OPTIONAL:
+                                     without a GEMINI_API_KEY, or if Gemini refuses, it is skipped and the rest goes on)
+A step that fails does not stop the others: it is noted and reported. Prints a short summary (paths and status), never the content.
+Afterwards you must READ the score, the windows (verif/ventana-*.jpg), the improved audio and gemini.md; this script only produces
+them. gemini.md is a WITNESS, not a measurement: anything it says that does not match the measurements is asked to the user.
 """
 import argparse
 import os
@@ -28,10 +28,10 @@ def run(nombre, cmd, salidas):
     r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     ok = r.returncode == 0
     faltan = [s for s in salidas if not os.path.exists(os.path.join(ROOT, s))]
-    estado = "OK" if ok and not faltan else "FALLÓ"
+    estado = "OK" if ok and not faltan else "FAILED"
     print(f"[{estado}] {nombre}")
     for s in salidas:
-        print(f"    {s}" + ("" if s not in faltan else "  (no existe)"))
+        print(f"    {s}" + ("" if s not in faltan else "  (missing)"))
     if estado != "OK":
         cola = (r.stderr or r.stdout).strip().splitlines()[-3:]
         print("    " + " | ".join(l[:140] for l in cola))
@@ -39,18 +39,18 @@ def run(nombre, cmd, salidas):
 
 
 def testigo_gemini(pid, ev):
-    """Paso opcional: no cuenta como fallo de la preparación. No vuelve a subir el video si gemini.md ya existe."""
+    """Optional step: does not count as a preparation failure. Does not upload the video again if gemini.md already exists."""
     salida = os.path.join(ROOT, ev, "gemini.md")
     if os.path.exists(salida):
-        print(f"[OK] testigo Gemini (ya existía)\n    {ev}/gemini.md")
+        print(f"[OK] Gemini witness (already existed)\n    {ev}/gemini.md")
         return
     r = subprocess.run([sys.executable, "-X", "utf8", "tools/gemini_video.py", "describir", pid], cwd=ROOT,
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode == 0 and os.path.exists(salida):
-        print(f"[OK] testigo Gemini\n    {ev}/gemini.md")
+        print(f"[OK] Gemini witness\n    {ev}/gemini.md")
     else:
-        motivo = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["sin detalle"]
-        print(f"[OMITIDO] testigo Gemini (opcional): {motivo[0][:180]}")
+        motivo = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["no detail"]
+        print(f"[SKIPPED] Gemini witness (optional): {motivo[0][:180]}")
 
 
 def main():
@@ -63,19 +63,19 @@ def main():
     a = ap.parse_args()
     ev = f"evidencia/{a.id}"
     if not os.path.isdir(os.path.join(ROOT, ev)):
-        sys.exit(f"No existe {ev}: ejecuta antes extract_evidence.py")
+        sys.exit(f"{ev} does not exist: run extract_evidence.py first")
     rango = (["--t0", a.t0] if a.t0 else []) + (["--t1", a.t1] if a.t1 else [])
     res = [
-        run("medir personas", [sys.executable, "tools/ciclo.py", "medir", a.id],
+        run("measure people", [sys.executable, "tools/ciclo.py", "medir", a.id],
             [f"{ev}/medidas/personas.json"]),
         run("partitura", [PY_MP, "tools/prepaso.py", a.id] + rango, [f"{ev}/medidas/partitura.md"]),
-        run("ventanas (R79/R80)", [sys.executable, "tools/inicio.py", a.id, "--todo"], [f"{ev}/verif/ventanas.md"]),
+        run("windows (R79/R80)", [sys.executable, "tools/inicio.py", a.id, "--todo"], [f"{ev}/verif/ventanas.md"]),
     ]
     if not a.sin_audio:
-        res.append(run("audio mejorado", [PY_AUDIO, "tools/audiopaso.py", a.id], [f"{ev}/medidas/audio-mejorado.md"]))
+        res.append(run("improved audio", [PY_AUDIO, "tools/audiopaso.py", a.id], [f"{ev}/medidas/audio-mejorado.md"]))
     if not a.sin_gemini:
         testigo_gemini(a.id, ev)
-    print(f"{sum(res)}/{len(res)} pasos listos. Falta LEER: partitura, ventanas (rellenar verif/ventanas.md), audio mejorado y gemini.md.")
+    print(f"{sum(res)}/{len(res)} steps done. Still to READ: score, windows (fill in verif/ventanas.md), improved audio and gemini.md.")
     sys.exit(0 if all(res) else 1)
 
 

@@ -15,7 +15,7 @@ They watch the video and judge by eye: the story, where the camera is in real-li
 - If they regenerate a video and say nothing, it came out fine: do not reopen it.
 
 ## Fidelity and content
-- "Exactly as the original" means exactly: do not soften necklines, short clothes or details out of fear of the filter without their OK; the risk goes to the table.
+- "Exactly as the original" means exactly for garments (cut, color, length), described neutrally, never sexualized (R148). Do not silently drop clothing details; if the platform flags a video, tell the user and offer to change the content (less revealing outfit, different pose, drop a suggestive joke) or leave the video out. Never reword content to slip past the filter.
 - Distrust hand and object details: which hand acts and where each object ends up is checked with crops, including what auditors accept.
 - Warm expressions, never serious or deadpan; fluid, lively movement, neither slow nor robotic.
 - Quick gestures without cartoon sound effects or whooshes.

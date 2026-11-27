@@ -1,37 +1,37 @@
 #!/usr/bin/env python3
-"""Avisos extra del lint (R96): lo que el auditor Fable encontraba una y otra vez y que se puede comprobar por código.
+"""Extra lint warnings (R96): things the auditor kept finding again and again that code can check.
 
-Todos son AVISOS (no bloquean): W6 jerga y contradicciones, W7 audio sin respaldo, W8 notas desactualizadas,
-W9 pronombres ambiguos, W10 entorno (R70). Los llama lint_prompt.lint() con el bloque del prompt, el .md completo
-y la carpeta de evidencia; también se pueden probar solos: python3 tools/lint_extra.py <id>.
+All are WARNINGS (they do not block): W6 jargon and contradictions, W7 unsupported audio, W8 outdated notes,
+W9 ambiguous pronouns, W10 environment (R70). They are called by lint_prompt.lint() with the prompt block, the full .md
+and the evidence folder; they can also be tried on their own: python3 tools/lint_extra.py <id>.
 """
 import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
-# Etiquetas YAMNet que respaldan cada familia de sonido de fuente nombrada en la sección Audio.
+# YAMNet labels that back each family of named-source sound in the Audio section.
 FUENTES = [
     (r"\b(?:crowd|audience|spectators?|fans?|cheer\w*|applaus\w*|clap\w*|roar\w*)\b",
-     r"applause|cheering|crowd|clapping|hubbub|chatter|whoop", "multitud/aplauso/vítores"),
-    (r"\b(?:laugh\w*|giggl\w*|chuckl\w*|snicker\w*)\b", r"laugh|giggle|chuckle|snicker", "risa"),
-    (r"\b(?:shout\w*|yell\w*|scream\w*|cry|cries|crying)\b", r"shout|yell|scream|bellow|whoop", "grito"),
+     r"applause|cheering|crowd|clapping|hubbub|chatter|whoop", "crowd/applause/cheering"),
+    (r"\b(?:laugh\w*|giggl\w*|chuckl\w*|snicker\w*)\b", r"laugh|giggle|chuckle|snicker", "laughter"),
+    (r"\b(?:shout\w*|yell\w*|scream\w*|cry|cries|crying)\b", r"shout|yell|scream|bellow|whoop", "shouting"),
     (r"\b(?:other|nearby|neighbou?ring|far-off|distant|off-camera|off-screen)\s+(?:players?|people|voices?|shots?|golfers?|"
      r"skaters?|runners?|kids|children|friends?|cars?|traffic|dogs?|birds?)\b",
-     r"speech|conversation|crowd|bird|dog|vehicle|traffic|car", "otras personas/animales/vehículos fuera de escena"),
+     r"speech|conversation|crowd|bird|dog|vehicle|traffic|car", "other people/animals/vehicles off-scene"),
     (r"\b(?:traffic|sirens?|dogs? bark\w*|birds?|chirp\w*|helicopter|thunder)\b",
-     r"traffic|vehicle|car|siren|dog|bark|bird|chirp|helicopter|thunder|rain|wind", "fuente ambiental"),
+     r"traffic|vehicle|car|siren|dog|bark|bird|chirp|helicopter|thunder|rain|wind", "ambient source"),
 ]
 ROTACION = re.compile(r"\b(?:spinning|spins?|twirl\w*|whirr\w*|rotating|revolving)\b", re.I)
 
-# Jerga o giros que Seedance puede leer distinto a lo que se quiso: (regex, sugerencia)
+# Jargon or phrasings Seedance may read differently from what was meant: (regex, suggestion)
 JERGA_BASE = [
-    (r"\b(?:back|rear|trailing) (?:foot|leg)\b", "«the foot lower in the frame / nearer the camera» (o la del lado del encuadre)"),
+    (r"\b(?:back|rear|trailing) (?:foot|leg)\b", "«the foot lower in the frame / nearer the camera» (or the one on that side of the frame)"),
     (r"\b(?:front|leading|lead) (?:foot|leg)\b", "«the foot higher in the frame / farther from the camera»"),
-    (r"\b(?:far|near) (?:hand|arm|foot|leg|shoulder|side)\b", "el lado del encuadre («the hand on the right side of the frame»)"),
-    (r"\b(?:strong|weak|off|dominant|lead) (?:hand|arm|side)\b", "la mano concreta (izquierda/derecha de la persona o del encuadre)"),
-    (r"\bface[- ]to[- ]face\b", "«facing each other at arm's length» (E45: se lee como beso)"),
-    (r"\b(?:a few|a couple of|several|some) (?:small |short |quick )?steps\b", "número exacto de pasos y desplazamiento en % del ancho"),
+    (r"\b(?:far|near) (?:hand|arm|foot|leg|shoulder|side)\b", "the side of the frame («the hand on the right side of the frame»)"),
+    (r"\b(?:strong|weak|off|dominant|lead) (?:hand|arm|side)\b", "the specific hand (left/right of the person or of the frame)"),
+    (r"\bface[- ]to[- ]face\b", "«facing each other at arm's length» (E45: it reads as a kiss)"),
+    (r"\b(?:a few|a couple of|several|some) (?:small |short |quick )?steps\b", "an exact number of steps and the displacement as a % of the width"),
 ]
 
 
@@ -48,7 +48,7 @@ def _ln(texto, pos):
 
 
 def _seccion(block, nombre):
-    """Texto de un apartado «Nombre: …» hasta la siguiente línea en blanco."""
+    """Text of a «Name: …» section up to the next blank line."""
     m = re.search(rf"(?m)^{nombre}:(.*?)(?:\n\s*\n|\Z)", block, re.S)
     return m.group(1) if m else ""
 
@@ -62,12 +62,12 @@ def jerga(block, ev):
             pats.append((a.strip(), b.strip()))
     for rx, sug in pats:
         for mt in re.finditer(rx, block, re.I):
-            out.append(("W6", "AVISO", f"Jerga/giro ambiguo «{mt[0]}» (línea {_ln(block, mt.start())} del bloque): usa {sug}"))
+            out.append(("W6", "AVISO", f"Ambiguous jargon/phrasing «{mt[0]}» (block line {_ln(block, mt.start())}): use {sug}"))
     return out
 
 
 def contradicciones(block, wins):
-    """Perfil frente a mirada hacia el fondo; «sin moverse» frente a pasos; mismo apartado con dos lados opuestos."""
+    """Profile vs gaze toward the background; «stays in place» vs steps; the same section with two opposite sides."""
     out = []
     gaze_rx = re.compile(r"\blook(?:s|ing)?\s+(?:straight\s+)?(?:down|toward|towards|at|out over|across)\s+(?:the\s+)?"
                          r"(?:range|distance|background|horizon|far|back of|end of|field|court|street|water)", re.I)
@@ -78,11 +78,11 @@ def contradicciones(block, wins):
             unidades.append((nombre, s))
     for nombre, t in unidades:
         if re.search(r"\bin profile\b", t, re.I) and gaze_rx.search(t):
-            out.append(("W6", "AVISO", f"Posible contradicción en {nombre}: «in profile» y mirada hacia el fondo («{gaze_rx.search(t)[0]}») en el mismo "
-                                       "texto; el modelo debe elegir entre cara de perfil y cara hacia el fondo"))
+            out.append(("W6", "AVISO", f"Possible contradiction in {nombre}: «in profile» and a gaze toward the background («{gaze_rx.search(t)[0]}») in the same "
+                                       "text; the model has to choose between a profile face and a face toward the background"))
         if re.search(r"\b(?:almost )?on the same spot\b|\bstays? in place\b", t, re.I) and \
                 re.search(r"\b(?:a few|several|two|three|\d+) (?:small |short |quick )?steps\b", t, re.I):
-            out.append(("W6", "AVISO", f"Posible contradicción en {nombre}: «en el mismo sitio» junto a varios pasos"))
+            out.append(("W6", "AVISO", f"Possible contradiction in {nombre}: «on the same spot» together with several steps"))
     return out
 
 
@@ -92,7 +92,7 @@ NEG_OK = re.compile(r"no skin|no rings|no logo|no brand|no readable|no music|no 
 
 
 def negaciones(block, wins):
-    """R54/R16: una negación en el Timeline/Order/Gaze nombra justo lo que no se quiere («she does not look at the camera»)."""
+    """R54/R16: a negation in the Timeline/Order/Gaze names exactly what is not wanted («she does not look at the camera»)."""
     out = []
     unidades = [(f"{a:g}-{b:g}s", t) for (a, b, t, _) in wins]
     for nombre in ("Order", "Gaze"):
@@ -104,7 +104,7 @@ def negaciones(block, wins):
             frag = mt[0].strip()
             if NEG_OK.search(frag) or re.match(r"not (?:until|before|yet|only|quite|too|all|a |an |the same)", frag, re.I):
                 continue
-            out.append(("W11", "AVISO", f"Negación en {nombre}: «{frag[:60]}» (R54/R16: nombra lo que no se quiere; descríbelo en positivo)"))
+            out.append(("W11", "AVISO", f"Negation in {nombre}: «{frag[:60]}» (R54/R16: it names what is not wanted; describe it positively)"))
     return out
 
 
@@ -119,8 +119,8 @@ def audio(block, ev):
     except OSError:
         pass
     etiquetas = " ".join(re.findall(r"^[\d.]+ s: (.*)$", am, re.M)) if am else ""
-    resumen = ", ".join(sorted({x.strip() for x in re.findall(r"([a-z][a-z ,&'-]*?)\s+\d\.\d\d", etiquetas)})) or "sin etiquetas claras"
-    permitido = " ".join(_lineas(os.path.join(ev, "audio-permitido.txt"))).lower()  # sonidos ordenados por el usuario (p. ej. risas)
+    resumen = ", ".join(sorted({x.strip() for x in re.findall(r"([a-z][a-z ,&'-]*?)\s+\d\.\d\d", etiquetas)})) or "no clear labels"
+    permitido = " ".join(_lineas(os.path.join(ev, "audio-permitido.txt"))).lower()  # sounds ordered by the user (e.g. laughter)
     transcript = ""
     try:
         transcript = open(os.path.join(ev, "transcript.txt"), encoding="utf-8").read().lower()
@@ -130,31 +130,31 @@ def audio(block, ev):
         for mt in re.finditer(rx, s, re.I):
             ctx = s[max(0, mt.start() - 25):mt.start()].lower()
             if re.search(r"\bno\s+$|\bnor\s+$|\bwithout\s+$|\bnever\s+$|\bsilent\b", ctx) or mt[0].lower() in permitido:
-                continue  # «no crowd» etc. no inventa nada; audio-permitido.txt: lo pidió el usuario
+                continue  # «no crowd» etc. invents nothing; audio-permitido.txt: the user asked for it
             if not am:
-                out.append(("W7", "AVISO", f"Audio nombra {nombre} («{mt[0]}») y no hay medidas/audio-mejorado.md para cotejarlo (corre preparar.py)"))
+                out.append(("W7", "AVISO", f"Audio names {nombre} («{mt[0]}») and there is no medidas/audio-mejorado.md to check it against (run preparar.py)"))
             elif not re.search(rx_lab, etiquetas):
-                out.append(("W7", "AVISO", f"Audio nombra {nombre} («{mt[0]}») que la pista no respalda (YAMNet: {resumen}): "
-                                           "si es invento, quítalo (R83: solo sonidos de escena); si lo pidió el usuario, anótalo en audio-permitido.txt"))
+                out.append(("W7", "AVISO", f"Audio names {nombre} («{mt[0]}») that the track does not support (YAMNet: {resumen}): "
+                                           "if invented, remove it (R83: scene sounds only); if the user asked for it, note it in audio-permitido.txt"))
     for mt in ROTACION.finditer(s):
         if mt[0].lower() in permitido:
             continue
-        out.append(("W7", "AVISO", f"Audio con verbo de giro «{mt[0]}»: comprueba que el objeto realmente gira (si solo sube y cae, usa «rising», «tipping over»)"))
+        out.append(("W7", "AVISO", f"Audio with a spinning verb «{mt[0]}»: check that the object really spins (if it only rises and falls, use «rising», «tipping over»)"))
     return out
 
 
 def notas_ev(md, block, wins, ev):
     out = []
-    # (a) cabecera «Versión N» frente a las versiones guardadas por snapshot
+    # (a) "Versión N" header vs the versions saved by snapshot
     mv = re.search(r"^Versi[oó]n (\d+)", md, re.M)
     vdir = os.path.join(ev, "versiones")
     if mv and os.path.isdir(vdir):
         vs = [int(m[1]) for f in os.listdir(vdir) if (m := re.match(r"v(\d+)\.sha$", f))]
         if vs and int(mv[1]) < max(vs):
-            out.append(("W8", "AVISO", f"La cabecera dice «Versión {mv[1]}» pero el último snapshot es v{max(vs)}: actualiza las notas"))
+            out.append(("W8", "AVISO", f"The header says «Versión {mv[1]}» but the last snapshot is v{max(vs)}: update the notes"))
     resto = md.replace(block, "")
     nblock = re.sub(r"\s+", " ", block.lower())
-    # (b) citas en inglés de «Decisiones del generador» (entre «» o comillas) que ya no existen en el bloque
+    # (b) English quotes in «Decisiones del generador» (inside «» or quotes) that no longer exist in the block
     deci = re.search(r"## Decisiones del generador.*?(?=\n## )", resto, re.S)
     if deci:
         for q in re.findall(r"[«\"]([A-Za-z][^«»\"\n]{18,})[»\"]", deci[0]):
@@ -164,8 +164,8 @@ def notas_ev(md, block, wins, ev):
                 continue
             if re.sub(r"\s+", " ", q.lower().strip(" .,;")) not in nblock and \
                     re.sub(r"\s+", " ", q.lower().strip(" .,;")).rsplit(" ", 1)[0] not in nblock:
-                out.append(("W8", "AVISO", f"Las notas citan «{q[:70]}» y ya no está en el bloque del prompt (¿corregido sin actualizar la nota?)"))
-    # (c) tiempos de los planes B de la tabla de riesgos que no coinciden con ningún tiempo del bloque
+                out.append(("W8", "AVISO", f"The notes quote «{q[:70]}» and it is no longer in the prompt block (corrected without updating the note?)"))
+    # (c) times in the risk table's plan B entries that match no time in the block
     tiempos = [float(x) for x in re.findall(r"\b(\d+(?:\.\d+)?)s\b", block)]
     tabla = re.search(r"\| Riesgo \|.*?(?=\n\n|\Z)", resto, re.S)
     if tabla and tiempos:
@@ -175,12 +175,12 @@ def notas_ev(md, block, wins, ev):
                 continue
             for t in re.findall(r"\b(\d+(?:\.\d+)?)s\b", celdas[1]):
                 if min(abs(float(t) - x) for x in tiempos) > 0.3:
-                    out.append(("W8", "AVISO", f"Tabla de riesgos: el plan B usa «{t}s» y el prompt no tiene ningún tiempo cercano (fila «{celdas[0][:45]}…»)"))
+                    out.append(("W8", "AVISO", f"Risk table: plan B uses «{t}s» and the prompt has no nearby time (row «{celdas[0][:45]}…»)"))
     return out
 
 
 def _es_mujer(rol, texto):
-    """Género por la primera pista del párrafo (la más cercana al inicio), no por cualquier «her» posterior."""
+    """Gender by the first cue in the paragraph (the one closest to the start), not by any later «her»."""
     cand = []
     for rx, val in ((r"\b(?:woman|girl|lady|female|nurse|waitress|mother|grandmother|she|her)\b", True),
                     (r"\b(?:man|boy|male|guy|gentleman|father|he|his|him)\b", False)):
@@ -191,7 +191,7 @@ def _es_mujer(rol, texto):
 
 
 def _personajes(block):
-    """Párrafos «Rol: descripción» entre Reference images y Critical blocking; devuelve (rol, texto, es_mujer)."""
+    """«Role: description» paragraphs between Reference images and Critical blocking; returns (role, text, is_woman)."""
     ini = block.find("Reference images:")
     fin = block.find("Critical blocking:")
     if ini < 0 or fin < 0:
@@ -223,17 +223,17 @@ def pronombres(block, wins):
             continue
         presentes = [r for r in roles if re.search(rf"\b{re.escape(r.lower())}\b", t.lower())]
         if len(presentes) != 1:
-            out.append(("W9", "AVISO", f"{nombre}: {pron} «she/her» con {len(mujeres)} mujeres definidas ({', '.join(roles)}) y "
-                                       f"{'ninguna' if not presentes else 'varias'} nombrada(s) por rol en el texto: nombra a quién se refiere cada vez"))
+            out.append(("W9", "AVISO", f"{nombre}: {pron} «she/her» with {len(mujeres)} women defined ({', '.join(roles)}) and "
+                                       f"{'none' if not presentes else 'several'} named by role in the text: name who each one refers to every time"))
     return out
 
 
 def entorno(block, ev):
-    """R70: cada objeto de evidencia/<id>/entorno.txt («objeto => palabra en inglés») debe aparecer en Setting o estar en omisiones.txt."""
+    """R70: each object in evidencia/<id>/entorno.txt («object => English word») must appear in Setting or be in omisiones.txt."""
     ruta = os.path.join(ev, "entorno.txt")
     if not os.path.exists(ruta):
-        return [("W10", "AVISO", "Sin inventario del entorno (R70): crea evidencia/<id>/entorno.txt con un objeto por línea "
-                                 "(«objeto => palabra clave en inglés») por cada zona del encuadre; el lint comprueba que estén en Setting")]
+        return [("W10", "AVISO", "No environment inventory (R70): create evidencia/<id>/entorno.txt with one object per line "
+                                 "(«object => English keyword») for each zone of the frame; the lint checks they are in Setting")]
     setting = (_seccion(block, "Setting") + " " + _seccion(block, "Camera")).lower()
     om = " ".join(l.lower() for l in _lineas(os.path.join(ev, "omisiones.txt")))
     out = []
@@ -241,38 +241,38 @@ def entorno(block, ev):
         obj, _, kw = l.partition("=>")
         kw = (kw or obj).strip().lower()
         if kw not in setting and obj.strip().lower() not in om:
-            out.append(("W10", "AVISO", f"Objeto del entorno «{obj.strip()}» (entorno.txt) no aparece en Setting («{kw}»): "
-                                        "añádelo o declara su omisión en omisiones.txt con el motivo (R70)"))
+            out.append(("W10", "AVISO", f"Environment object «{obj.strip()}» (entorno.txt) does not appear in Setting («{kw}»): "
+                                        "add it or declare its omission in omisiones.txt with the reason (R70)"))
     return out
 
 
 def reglas_literales(block, md):
-    """Reglas del usuario que el generador se saltó y Fable encontró: R85 (largo del cabello) y R33/R35 (CapCut sin texto ni música)."""
+    """User rules the generator skipped and the auditor found: R85 (hair length) and R33/R35 (CapCut without text or music)."""
     out = []
     for mt in re.finditer(r"\b(?:long|short|shoulder-length|waist-length|cropped)\s+(?:(?:blonde|dark|brown|black|wavy|straight|curly|loose|silky)\s+)?(?:hair|ponytail|braids?)\b", block, re.I):
-        out.append(("W12", "AVISO", f"R85: «{mt[0]}» menciona el largo del cabello (línea {_ln(block, mt.start())} del bloque); di solo cómo lo lleva "
-                                    "(suelto, recogido, trenzas…) para que el modelo use las referencias"))
+        out.append(("W12", "AVISO", f"R85: «{mt[0]}» mentions hair length (block line {_ln(block, mt.start())}); say only how it is worn "
+                                    "(loose, pulled back, braids…) so the model uses the references"))
     resto = md.replace(block, "")
     for mt in re.finditer(r"\*\*CapCut:\*\*[^\n]*", resto):
         if re.search(r"m[uú]sica a elecci[oó]n|texto del recuadro|poner(?:lo)? en capcut|capcut lo pone|a[nñ]ade(?:r)? (?:el )?texto", mt[0], re.I):
-            out.append(("W12", "AVISO", f"R33/R35: la nota CapCut propone texto o música («{mt[0][:70]}…»); debe decir «nada que añadir» salvo petición del usuario"))
+            out.append(("W12", "AVISO", f"R33/R35: the CapCut note proposes text or music («{mt[0][:70]}…»); it must say «nada que añadir» (nothing to add) unless the user asked"))
     return out
 
 
-# Palabras que Seedance exagera o lee distinto (R124; v6 lote 16: «shoves» = lanzar, «a few» = duplicar, «from beside» = otra cocina).
+# Words Seedance exaggerates or reads differently (R124: «shoves» = throw, «a few» = duplicate, «from beside» = another kitchen).
 RIESGO = [
     (r"\b(?:shov\w+|hurl\w*|fling\w*|flings|slam\w*|smash\w*|yank\w*|rip\w*|knock\w*)\b",
-     "verbo de fuerza/intención: el modelo lo exagera; describe lo que se VE (roce, caída, empuje suave) y si es accidental o deliberado"),
+     "force/intent verb: the model exaggerates it; describe what is SEEN (brush, fall, gentle push) and whether it is accidental or deliberate"),
     (r"\b(?:a few|a couple of|several|some|many|numerous|various|multiple|a bunch of)\b(?! steps)",
-     "cantidad vaga: puede duplicar objetos; di el número exacto («one», «two») y marca lo único como «the only …»"),
+     "vague quantity: it can duplicate objects; give the exact number («one», «two») and mark unique things as «the only …»"),
     (r"\b(?:large|huge|big|giant|small)\b",
-     "tamaño sin referencia: ancla con algo del encuadre («as tall as the table», «the size of her hand»)"),
+     "size without reference: anchor it to something in the frame («as tall as the table», «the size of her hand»)"),
     (r"\bfrom (?:beside|the side|a side|one side|the side of)\b|\b(?:on|to) the side of\b|\bover there\b",
-     "posición de cámara/objeto ambigua: ancla a un mueble concreto y a qué lado del encuadre queda"),
+     "ambiguous camera/object position: anchor it to a specific piece of furniture and say which side of the frame it is on"),
     (r"\b(?:small|tiny|little) (?:figure|person|man|woman|human)\b|\bsmall in the (?:background|distance)\b",
-     "persona lejana descrita como «pequeña»: el modelo la dibuja enana o niña; escribe «an adult man/woman of normal height who looks small only because he/she is far away» (R127)"),
+     "distant person described as «small»: the model draws them as a dwarf or a child; write «an adult man/woman of normal height who looks small only because he/she is far away» (R127)"),
     (r"\b(?:brisk\w*|springy|bouncy|energetic|lively)\b",
-     "ritmo: en escenas cotidianas pide «natural, real-life pace» (R123a); solo en deporte vale la rapidez"),
+     "pace: in everyday scenes ask for «natural, real-life pace» (R123a); speed is fine only in sports"),
 ]
 
 
@@ -282,20 +282,20 @@ ANCLA_VERTICAL = re.compile(r"\b(?:hands?|fingers?|head|feet|rim|hoop)\b[^.;]{0,
 
 
 def accion_limite(block):
-    """W16 (R130): salto/agarre/colgarse sin anclas verticales ni verbo de contacto: el modelo deja a la persona baja o el aro alto."""
+    """W16 (R130): jump/grip/hanging without vertical anchors or a contact verb: the model leaves the person low or the hoop high."""
     out = []
     m = ACCION_LIMITE.search(block)
     if not m:
         return out
     if not ANCLA_VERTICAL.search(block):
-        out.append(("W16", "AVISO", "Acción límite («" + m.group(0)[:50] + "…») sin anclas verticales: da en % del alto (rejilla) dónde quedan aro, cabeza, mano y pies en el pico y el cuelgue, y cuántos cuerpos sube del suelo (R130)"))
+        out.append(("W16", "AVISO", "Limit action («" + m.group(0)[:50] + "…») without vertical anchors: give, as a % of the height (grid), where the hoop, head, hand and feet are at the peak and the hang, and how many body-lengths it rises from the floor (R130)"))
     if not re.search(r"\b(?:grips?|grabs?|hangs? from|hanging from|holds? (?:on to )?the (?:rim|bar|ledge|branch))\b", block, re.I):
-        out.append(("W16", "AVISO", "Acción límite sin verbo de contacto: ¿la mano AGARRA/se CUELGA o solo roza? escribe «her hand grips the rim and her body hangs from it, feet off the floor» si el original lo hace (R130)"))
+        out.append(("W16", "AVISO", "Limit action without a contact verb: does the hand GRIP/HANG or only brush? write «her hand grips the rim and her body hangs from it, feet off the floor» if the original does it (R130)"))
     return out
 
 
 def riesgo(block):
-    """W13: palabras de riesgo (R124). Aviso, no error: pueden ser correctas si respaldan algo visto; se decide con la ficha."""
+    """W13: risk words (R124). Warning, not error: they can be right if they back something seen; decide with the scene sheet."""
     out, vistos = [], set()
     for rx, msg in RIESGO:
         for m in re.finditer(rx, block, re.I):
@@ -304,31 +304,31 @@ def riesgo(block):
                 continue
             vistos.add(clave)
             ctx = block[max(0, m.start() - 25):m.end() + 35].replace("\n", " ")
-            out.append(("W13", "AVISO", f"Palabra de riesgo «{m.group(0)}» (línea {_ln(block, m.start())}: …{ctx}…): {msg} (R124)"))
+            out.append(("W13", "AVISO", f"Risk word «{m.group(0)}» (line {_ln(block, m.start())}: …{ctx}…): {msg} (R124)"))
     cam = _seccion(block, "Camera")
     if cam and not re.search(r"\b(?:waist|chest|eye|shoulder|hip|knee|floor|ground|ceiling|tripod|mounted|propped|resting|held|handheld|pressed|against|"
                              r"corner|edge|inside|on top of)\b", cam, re.I):
-        out.append(("W13", "AVISO", "Camera sin posición física (altura y a qué mueble/persona está pegada): copia A1 de la ficha de escena (R124)"))
+        out.append(("W13", "AVISO", "Camera without a physical position (height and which furniture/person it is attached to): copy A1 of the scene sheet (R124)"))
     return out
 
 
 def efectos(block, ev=None):
-    """W15 (R126): audio y movimiento sin «efectos de película». Demasiados sonidos de impacto con tiempo invitan al foley; los
-    negativos nombrados («no whooshes») pueden cebarlos; el ritmo rápido/«brisk» invita a rampas de velocidad."""
+    """W15 (R126): audio and motion without «movie effects». Too many timed impact sounds invite foley; named
+    negatives («no whooshes») can prime them; fast/«brisk» pace invites speed ramps."""
     out = []
     aud = _seccion(block, "Audio")
     if aud:
         marcados = re.findall(r"\bat about \d+(?:\.\d+)?s\b", aud)
         impactos = re.findall(r"\b(?:thump\w*|tap\w*|pats?|slap\w*|clink\w*|thud\w*|crack\w*|click\w*|snap\w*|bang\w*|slam\w*)\b", aud, re.I)
         if len(marcados) >= 4 and len(impactos) >= 3:
-            out.append(("W15", "AVISO", f"Audio con {len(marcados)} sonidos puntuales con tiempo ({len(impactos)} de impacto): el modelo los dramatiza con efectos; deja solo los que el "
-                                        "original oye con claridad (audio-mejorado.md) y el resto como ambiente continuo (R126)"))
+            out.append(("W15", "AVISO", f"Audio with {len(marcados)} timed one-off sounds ({len(impactos)} impacts): the model dramatizes them with effects; keep only those the "
+                                        "original clearly hears (audio-mejorado.md) and the rest as continuous ambience (R126)"))
         if re.search(r"\b(?:whoosh\w*|swoosh\w*|cartoon|comic sound)\b", aud, re.I):
-            out.append(("W15", "AVISO", "Audio nombra «whoosh/cartoon» aunque sea en negativo: puede cebarlos; usa la fórmula positiva de R126 "
+            out.append(("W15", "AVISO", "Audio names «whoosh/cartoon» even as a negative: it can prime them; use the positive formula of R126 "
                                         "(«raw, unprocessed phone-microphone sound… no added sound design»)"))
         if not re.search(r"unprocessed|unedited|raw", aud, re.I):
-            out.append(("W15", "AVISO", "Audio sin la fórmula de sonido natural de R126 («raw, unprocessed phone-microphone sound, only the real sounds of the scene at natural volume, with no added sound design. No music.»)"))
-    # ¿el original tiene cortes? (scenes.txt: «ninguno» = toma continua). Con cortes, «one continuous take» sería falso (R126).
+            out.append(("W15", "AVISO", "Audio without the natural-sound formula of R126 («raw, unprocessed phone-microphone sound, only the real sounds of the scene at natural volume, with no added sound design. No music.»)"))
+    # Does the original have cuts? (scenes.txt: «ninguno» = continuous take). With cuts, «one continuous take» would be false (R126).
     cortes = False
     if ev:
         try:
@@ -340,25 +340,25 @@ def efectos(block, ev=None):
     natural = re.search(r"\bunedited\b[^.\n]{0,60}\bnatural speed\b", block, re.I)
     if cortes:
         if continua:
-            out.append(("W15", "AVISO", "El original TIENE cortes (scenes.txt) y el prompt dice «one continuous take»: contradice los cortes; usa la variante con cortes de R126"))
+            out.append(("W15", "AVISO", "The original HAS cuts (scenes.txt) and the prompt says «one continuous take»: it contradicts the cuts; use the R126 variant with cuts"))
         if not natural:
-            out.append(("W15", "AVISO", "Sin la frase de velocidad natural con cortes de R126 («Unedited real-time phone footage at natural speed, with the cuts exactly where the timeline places them and no other transitions, speed ramps or effects.»)"))
+            out.append(("W15", "AVISO", "Missing the R126 natural-speed-with-cuts sentence («Unedited real-time phone footage at natural speed, with the cuts exactly where the timeline places them and no other transitions, speed ramps or effects.»)"))
     elif not continua:
-        out.append(("W15", "AVISO", "Sin la frase de toma continua en tiempo real («One continuous, unedited real-time phone take at natural speed…»): evita rampas de velocidad y efectos de película (R126)"))
+        out.append(("W15", "AVISO", "Missing the continuous real-time take sentence («One continuous, unedited real-time phone take at natural speed…»): it avoids speed ramps and movie effects (R126)"))
     return out
 
 
 def ficha(ev):
-    """W14: ficha de escena (R124) obligatoria desde el lote 17; si existe, debe estar completa."""
+    """W14: scene sheet (R124), mandatory from batch 17 on; if it exists, it must be complete."""
     pid = os.path.basename(os.path.normpath(ev))
     p = os.path.join(ev, "ficha-escena.md")
     m = re.search(r"lote(\d+)", pid)
     if not os.path.exists(p):
         if m and int(m.group(1)) >= 17:
-            return [("W14", "AVISO", f"Sin ficha de escena (R124): py tools/ficha.py plantilla {pid}, rellénala con medidas y redacta el prompt desde ella")]
+            return [("W14", "AVISO", f"No scene sheet (R124): py tools/ficha.py plantilla {pid}, fill it in with measurements and write the prompt from it")]
         return []
     import ficha as FI
-    return [("W14", "AVISO", f"Ficha de escena: {x} (R124)") for x in FI.validar(pid)]
+    return [("W14", "AVISO", f"Scene sheet: {x} (R124)") for x in FI.validar(pid)]
 
 
 def extra(block, md, ev, wins, D):

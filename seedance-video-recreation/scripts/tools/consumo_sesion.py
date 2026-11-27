@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Consumo del AGENTE PRINCIPAL de una sesión (lo que consumo.py no cubre), leído de su transcripción local. Solo lectura.
+"""Consumption of a session's MAIN AGENT (what consumo.py does not cover), read from its local transcript. Read-only.
 
-Uso:  py tools/consumo_sesion.py [--sesion <id>] [--desde <ISO>] [--hasta <ISO>]
-Sin --sesion toma la transcripción más reciente del proyecto. Suma por mensaje del modelo (sin duplicar ids):
-llamadas, entrada nueva, caché creada, caché leída y salida. --desde/--hasta (p. ej. 2026-11-01T21:30:00Z) acotan un tramo
-para comparar un ensayo con una línea base.
+Usage:  py tools/consumo_sesion.py [--sesion <id>] [--desde <ISO>] [--hasta <ISO>]
+Without --sesion it takes the project's most recent transcript. Sums per model message (without duplicating ids):
+calls, new input, cache created, cache read and output. --desde/--hasta (e.g. 2026-11-01T21:30:00Z) bound a stretch
+so a trial can be compared against a baseline.
 """
 import argparse, glob, json, os
 
@@ -16,7 +16,7 @@ def main():
     base = os.path.expanduser("~/.claude/projects/*seedance*/")
     fs = glob.glob(base + (a.sesion + "*.jsonl" if a.sesion else "*.jsonl"))
     if not fs:
-        raise SystemExit("sin transcripción")
+        raise SystemExit("no transcript")
     f = max(fs, key=os.path.getmtime)
     msgs = {}
     for l in open(f, encoding="utf-8", errors="replace"):
@@ -33,7 +33,7 @@ def main():
         if mid not in msgs or u.get("output_tokens", 0) >= msgs[mid].get("output_tokens", 0):
             msgs[mid] = u
     s = lambda k: sum(u.get(k, 0) or 0 for u in msgs.values())  # noqa: E731
-    print(f"{os.path.basename(f)}: llamadas={len(msgs)} entrada={s('input_tokens')} cache_creada={s('cache_creation_input_tokens')} "
+    print(f"{os.path.basename(f)}: calls={len(msgs)} entrada={s('input_tokens')} cache_creada={s('cache_creation_input_tokens')} "
           f"cache_leida={s('cache_read_input_tokens')} salida={s('output_tokens')}")
 
 
