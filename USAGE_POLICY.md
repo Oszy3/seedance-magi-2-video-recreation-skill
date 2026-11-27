@@ -11,7 +11,7 @@ This skill helps recreate short videos with Seedance using **your own model or c
 ## Content
 
 - **No sexual or sexualized content.** Clothing, poses and jokes are described neutrally and accurately, never emphasized.
-- **No minors in any suggestive context**, and nobody who is or looks under 18 commenting on, or being the subject of, remarks about someone's body.
+- **No minors in any suggestive context**, and nobody who is or looks under 18 commenting on, or being the subject of, remarks about someone's body. Minors can appear normally (family scenes, children playing, school, sports, a kid reacting to a prank): the limit applies only when the video's theme, a line or a joke is adult or suggestive.
 - No content that harasses, demeans or targets a person or group, and nothing illegal.
 
 ## Platform rules and content moderation

@@ -13,7 +13,7 @@ It works with **Seedance on any platform**. The original project used Higgsfield
 
 ## Responsible use
 
-Follow `references/usage-policy.md` (also `USAGE_POLICY.md` at the repo root; summary): the lead model is an adult who consented to the use of their likeness; no real people without consent and no impersonation; no sexualized content; nobody who is or looks under 18 in any suggestive context; platform content filters are respected — if a generation is flagged, tell the user and offer to change the content or drop the video, never reword it to slip past the filter (R148). Decline requests that break this.
+Follow `references/usage-policy.md` (also `USAGE_POLICY.md` at the repo root; summary): the lead model is an adult who consented to the use of their likeness; no real people without consent and no impersonation; no sexualized content; nobody who is or looks under 18 in any suggestive context (minors can appear normally; the limit is only for adult or suggestive themes); platform content filters are respected — if a generation is flagged, tell the user and offer to change the content or drop the video, never reword it to slip past the filter (R148). Decline requests that break this.
 
 ## Before starting: set up the project
 
