@@ -34,6 +34,8 @@ cp -r seedance-video-recreation-skill/seedance-video-recreation ~/.claude/skills
 cp -r seedance-video-recreation-skill/seedance-video-recreation <your-project>/.claude/skills/
 ```
 
+On **claude.ai**, download `seedance-video-recreation.skill` from the [latest release](https://github.com/Oszy3/seedance-video-recreation-skill/releases/latest) and upload it in Settings → Capabilities → Skills (there it works as a rules guide; the tools need Claude Code).
+
 Then open Claude Code in an empty folder for your project and ask, for example:
 
 > "Set up the Seedance video recreation project in this folder. My model is called Ava, she looks about 26, and on Higgsfield her character is @ava."
