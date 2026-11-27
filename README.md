@@ -12,7 +12,7 @@ Claude does not write the prompt "by ear". It extracts evidence from the origina
 2. **Summarizes the video** and asks only what cannot be measured (what is being held, who laughs, what you want changed).
 3. **Writes the prompt** with the skill's rules: frame-relative sides, which hand does what, non-exaggerated expressions, no cartoon sound effects, clothes adapted to your model, no on-screen text.
 4. **Checks it:** a deterministic linter, a blind reader that only sees the text, and an auditor (Opus by default) that compares the prompt with the video and reports a fidelity score.
-5. **Fixes and delivers** the prompt, ready to paste into your Seedance platform, with what could not be verified and what to add in your editor (music, captions).
+5. **Fixes and delivers** the prompt in the chat, in a single code block you can copy and paste into your Seedance platform (it is also saved in `prompts/<id>.md`), together with what could not be verified and what to add in your editor (music, captions).
 
 ## Requirements
 

@@ -8,7 +8,7 @@ For batches of dozens of videos the main agent can act as an **orchestrator**: i
 - **Questions without stopping:** sessions decide with the recommended option, declare it, leave it as a pending item (`pendientes.py agregar`) and list it in their report; the orchestrator shows them to the user in batches, each with its recommendation.
 - **Heavy steps one at a time:** `extract_evidence.py` and `preparar.py` use a lot of memory; run them through a shared turn: `py tools/turno.py -- py tools/preparar.py <id>`.
 - **Only the orchestrator** edits `traspaso-sesion.md`, `reglas-vigentes.md`, the catalog and makes commits. Sessions do record mistakes (`errores.py add`).
-- **Panel fidelity** = supported claims / evaluated claims of the **last** report, computed before fixing. A low number does not mean the error is still in the prompt; to know the real fidelity of the current text, audit it again.
+- **Fidelity** (as computed by `tools/panel_estado.py`) = supported claims / evaluated claims of the **last** report, computed before fixing. A low number does not mean the error is still in the prompt; to know the real fidelity of the current text, audit it again.
 
 ## Real limits found
 

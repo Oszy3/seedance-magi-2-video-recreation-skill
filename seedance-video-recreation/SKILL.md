@@ -53,7 +53,7 @@ Each step in detail: `assets/project-template/CLAUDE.md` (it becomes the project
 7. **Blind reader** (`lector.py brief|comparar`): an agent that sees only the prompt describes the scene; if its camera, count, cause or first frame differ from the sheet, the prompt is ambiguous.
 8. **Audit** with `prompt-auditor`, model and effort from `project.json` (default `opus`, `high`; pass `effort` in every `Agent` call). `ciclo.py brief <id> <n>` writes the brief: phase A blind (watch the video without the prompt) and phase B (compare). By default there is **one** full audit per video; more only if the user chose it. A **spot audit** (Opus recommended, any model: `audit.spot_model`) re-checks a few critical claims after fixes: run `CICLO_MODO=PUNTUAL py tools/ciclo.py brief <id> <n>` and launch `prompt-auditor-spot` (or `prompt-auditor`) with that brief, the spot model and effort.
 9. **Fix.** `ciclo.py consolidar <id> <n>` merges lint + report. Each finding is data to check against frames, not truth: apply what is confirmed, record interpretation mistakes with `errores.py add`, ask the "points for the user" with the recommended option.
-10. **Deliver** in the user's language: status, title, risk table, what could not be verified, what is a user order versus observed, and which changes were **not re-audited**. Do not paste the prompt into the chat: the user copies it from the file or from the review sheet `revision.py <id>`.
+10. **Deliver** in the user's language: status, title, risk table, what could not be verified, what is a user order versus observed, and which changes were **not re-audited**. Show the final prompt in the chat inside **one** fenced code block, containing only the text to paste into the Seedance platform, so the user can copy it in one click; give the file path `prompts/<id>.md` too. For later edits show "before → now" and paste the full block again once the new version is final. Optional: `revision.py <id>` builds a review sheet (`evidencia/<id>/revision.html`) to compare the prompt with the video in a browser.
 
 ## The rules
 
@@ -84,7 +84,7 @@ Defaults are tuned for a Claude Pro plan (one audit, one video at a time). How t
 
 | Path | Purpose |
 |---|---|
-| `scripts/tools/` | Python tools: evidence, measurement, lint, audit cycle, queue, panel data, Gemini, review sheet; `config.py` reads `project.json` |
+| `scripts/tools/` | Python tools: evidence, measurement, lint, audit cycle, queue, status data, Gemini, review sheet; `config.py` reads `project.json` |
 | `scripts/tests/` | tests (`python3 -m unittest discover -s tests -t .`) |
 | `agents/` | generator (Sonnet), main auditor (Opus), spot auditor (Opus recommended) |
 | `references/` | rules, procedure, checklist, install, model, usage, orchestration and working guides |

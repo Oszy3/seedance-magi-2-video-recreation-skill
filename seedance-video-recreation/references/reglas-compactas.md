@@ -113,7 +113,7 @@ Summary of `reglas-vigentes.md` (which prevails). English sentences in quotes ar
 
 ## 9. Delivery
 - **R17** First delivery: title (in the user's language and English), prompt, risk table with plan B, and editing-step notes (no music or text). Corrections without a title.
-- **R60** The prompt is NOT pasted in the chat: it is read/copied from the panel (`prompts/<id>.md`). Chat: status, decisions that modify the original, unverifiable items, edits as "before -> now".
+- **R60** Deliver the final prompt in the chat inside ONE fenced code block (only the text to paste into Seedance) plus the path `prompts/<id>.md`; status, decisions, risks and unverifiable items go outside the block. Later edits: "before -> now" lines, and the whole block again when the new version is final. With an optional status panel, the user copies it there instead.
 - **R61** Voices that do not come from anyone on screen = song/voice-over added in editing: they are not written (no voice-over and no audience reaction); only game/ambient sounds. If an audience "ooh" is clearly audible and tied to an on-screen event, it goes in. A middle finger in the original is kept (user exception to E16; declare the risk and plan B).
 - **R55** For changes: `marcar_edicion` first, edit only what changes, state phrases as before -> now.
 
