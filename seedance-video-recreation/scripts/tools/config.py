@@ -8,7 +8,8 @@ project.json example (see assets/project-template/project.example.json):
     "auditor_effort": "high",   # low | medium | high | xhigh | max
     "spot_model": "opus",       # model for an optional spot (targeted) audit
     "spot_effort": "high",
-    "max_parallel": 1           # videos audited at the same time (1-2 on a Pro plan)
+    "max_parallel": 1,          # videos audited at the same time (1-2 on a Pro plan)
+    "offer_extra_below": 80     # if the last audit's fidelity is below this %, offer the user ONE more audit
   },
   "video": {"max_clip_seconds": 30}   # longest clip your Seedance platform accepts
 }
@@ -19,7 +20,7 @@ import os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 DEFAULTS = {
     "audit": {"max_audits": 1, "auditor_model": "opus", "auditor_effort": "high",
-              "spot_model": "opus", "spot_effort": "high", "max_parallel": 1},
+              "spot_model": "opus", "spot_effort": "high", "max_parallel": 1, "offer_extra_below": 80},
     "video": {"max_clip_seconds": 30},
 }
 

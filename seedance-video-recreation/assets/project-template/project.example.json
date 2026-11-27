@@ -6,7 +6,8 @@
     "auditor_effort": "high",
     "spot_model": "opus",
     "spot_effort": "high",
-    "max_parallel": 1
+    "max_parallel": 1,
+    "offer_extra_below": 80
   },
   "video": {
     "max_clip_seconds": 30

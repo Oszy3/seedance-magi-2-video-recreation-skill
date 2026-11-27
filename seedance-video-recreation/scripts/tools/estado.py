@@ -6,7 +6,8 @@ Usage:  python3 tools/estado.py <id> [<id> ...]     one card per video
 
 Per video: stage of the cycle, prompt version, audits done / allowed, verdict of the last audit, fidelity of the last
 report (supported / evaluated claims, and whether that report audited the CURRENT text), lint errors and warnings,
-questions for the user still open, and whether the delivery notes exist. Read-only except the lint cache.
+questions for the user still open, whether the delivery notes exist, and — when the last audit's fidelity is below
+audit.offer_extra_below (project.json, default 80 %) — the suggestion to offer ONE more audit. Read-only except the lint cache.
 """
 import glob
 import json
@@ -81,6 +82,25 @@ def _lint_txt(d):
     return f"{e} errors, {w} warnings"
 
 
+def oferta(pid, d):
+    """Suggestion to offer ONE more audit when the last audit's fidelity is below audit.offer_extra_below (project.json).
+    Returns "" when there is nothing to offer. The extra audit always needs the user's yes (it uses more of their plan)."""
+    import config as CFG
+    f, et = d["fid"], d["etapa"]
+    if not f or f.get("pct") is None:
+        return ""
+    umbral = int(CFG.audit("offer_extra_below"))
+    if f["pct"] >= umbral:
+        return ""
+    n, mx = et.get("iter", 0), et.get("max", C.MAX_ITER)
+    modo = "COMPLETA" if f["pct"] < 60 else "DELTA"
+    forzar = "CICLO_FORZAR=1 " if n >= mx else ""
+    cmd = f"{forzar}CICLO_MODO={modo} python3 tools/ciclo.py brief {pid} {n + 1}"
+    return (f"Fidelity {f['pct']} % is below {umbral} %: offer the user ONE more audit "
+            f"({'a full audit' if modo == 'COMPLETA' else 'a delta check of what was fixed'}, recommended) after applying the fixes. "
+            f"Ask first. If yes: `{cmd}`")
+
+
 def tarjeta(pid):
     d = datos(pid)
     et = d["etapa"]
@@ -90,6 +110,9 @@ def tarjeta(pid):
              f"- Fidelity: {_fid_txt(d['fid'])}",
              f"- Lint: {_lint_txt(d['lint'])}",
              f"- Delivery notes: {'evidencia/' + pid + '/entrega.md' if d['entrega'] else 'not written yet'}"]
+    extra = oferta(pid, d)
+    if extra:
+        lines.append(f"- Extra audit: {extra}")
     if d["pendientes"]:
         lines.append("- Questions for you:")
         lines += [f"  - {e.get('id', '')}: {e.get('pregunta', e.get('texto', ''))}" for e in d["pendientes"]]
@@ -97,13 +120,13 @@ def tarjeta(pid):
 
 
 def tabla(pids):
-    out = ["| Video | Version | Stage | Last audit | Fidelity | Lint | Open questions |", "|---|---|---|---|---|---|---|"]
+    out = ["| Video | Version | Stage | Last audit | Fidelity | Lint | Open questions | Extra audit? |", "|---|---|---|---|---|---|---|---|"]
     for pid in pids:
         d = datos(pid)
         f = d["fid"]
         fid = "—" if not f or f.get("pct") is None else f"{f['pct']} %" + ("" if f.get("auditada") else "*")
         out.append(f"| {pid} | v{d['version']} | {_etapa_txt(d['etapa'])} | {d['veredicto'] or '—'} | {fid} | "
-                   f"{_lint_txt(d['lint'])} | {len(d['pendientes'])} |")
+                   f"{_lint_txt(d['lint'])} | {len(d['pendientes'])} | {'offer' if oferta(pid, d) else '—'} |")
     out.append("\n\\* computed before later fixes that were not re-audited.")
     return "\n".join(out)
 

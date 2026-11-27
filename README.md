@@ -57,7 +57,7 @@ If the folder you are in is not a project yet, Claude asks where to set it up be
 
 For each video Claude shows ([delivery format](seedance-video-recreation/references/delivery-format.md)):
 
-1. A **status card**: stage, audits done, last verdict, fidelity score, lint result, open questions (`tools/estado.py`).
+1. A **status card**: stage, audits done, last verdict, fidelity score, lint result, open questions (`tools/estado.py`). If the audit's fidelity was low, Claude also offers to run one more audit and recommends full or partial.
 2. The **prompt in one code block**, ready to copy and paste into your Seedance platform, plus the clip length to choose.
 3. The **title**, a **risk table with plan B**, **editor notes** (music, captions), what could not be verified, and which later changes were not re-audited.
 4. Your **questions**, each with the recommended option.
@@ -76,6 +76,7 @@ If you use the Claude Desktop app and want a visual dashboard (every video's sta
 | `audit.auditor_model` / `auditor_effort` | `opus` / `high` | main auditor |
 | `audit.spot_model` / `spot_effort` | `opus` / `high` | optional targeted re-check of a few claims; any model works |
 | `audit.max_parallel` | `1` | videos audited at the same time |
+| `audit.offer_extra_below` | `80` | if the first audit's fidelity is below this %, Claude offers you one more audit (it never runs it without your yes) |
 | `video.max_clip_seconds` | `30` | longest clip your platform accepts; longer originals are trimmed, never split |
 
 ## Repository layout

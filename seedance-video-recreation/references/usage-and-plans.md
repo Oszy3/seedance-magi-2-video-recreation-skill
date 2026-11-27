@@ -12,6 +12,7 @@ Everything that costs usage is configurable in `project.json`. The defaults are 
 | `audit.spot_model` | `opus` | optional spot audit (a few critical claims) |
 | `audit.spot_effort` | `high` | |
 | `audit.max_parallel` | `1` | videos audited at the same time |
+| `audit.offer_extra_below` | `80` | if the last audit's fidelity is below this %, Claude offers ONE more audit (only with your yes) |
 | `video.max_clip_seconds` | `30` | longest clip your Seedance platform accepts |
 
 **At the start of a project, show the user these defaults and ask whether they want to change them** (number of audits, auditor model and effort, spot-audit model). Do not raise them on your own.
@@ -19,7 +20,7 @@ Everything that costs usage is configurable in `project.json`. The defaults are 
 ## Choosing
 
 - **One audit (default).** After the audit, apply the confirmed findings and deliver, saying clearly which later changes were not re-audited. This catches most real errors.
-- **A second audit or a spot audit** only if the user wants it, e.g. when the first audit found a blocker in a key action, or the fidelity of the last report is low. The spot audit checks only the claims you list (cheap) and can run on any model the user has.
+- **A second audit when the first was poor.** If the last audit's fidelity (`tools/estado.py`) is below `audit.offer_extra_below` (default 80 %), apply the confirmed fixes and then **ask the user** whether to run ONE more audit; recommend a full audit when fidelity is under 60 % or the key action failed, otherwise a delta check of what was fixed. The status card prints the exact command (`CICLO_FORZAR=1` lets it exceed `max_audits`; in PowerShell set `$env:CICLO_FORZAR="1"` and `$env:CICLO_MODO="COMPLETA"` first). Offer it once per video: if it is still low afterwards, deliver with the open issues clearly listed and let the user decide. A **spot audit** is the cheaper alternative: it checks only the claims you list and can run on any model the user has (`spot_model`).
 - **Model:** Opus gives the most reliable audits. If the user's plan does not include Opus or its limit runs out, set `auditor_model` to `sonnet`: audits become cheaper and less strict — say so in the delivery. The generator already runs on Sonnet.
 - **Effort:** `high` is the recommended balance; `medium` saves usage; `xhigh`/`max` only for a hard video.
 - **Clip length:** set `max_clip_seconds` to what your platform allows (some Seedance platforms cap clips at 10-15 s). A longer original is trimmed to the limit, removing only what is dispensable, and the cut is declared. Never split a video into parts unless the user asks.

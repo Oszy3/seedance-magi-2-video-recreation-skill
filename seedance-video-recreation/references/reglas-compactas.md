@@ -110,6 +110,7 @@ Summary of `reglas-vigentes.md` (which prevails). English sentences in quotes ar
 - The lint validates age, dialogue outside its window, timings, leftovers (`forbid.txt`), hair, clothing, filter words, depth without backing in `registro-visual.json`, warnings W1-W3. Support files: `adaptaciones.txt`, `citas-permitidas.txt`, `forbid.txt`.
 - **R19** What cannot be verified is declared. **R18** The user's generated result: compare with the original frame by frame (0.25 s) before changing anything; do not accept criticism without checking.
 - **R36/R45/R46/R47/R56** Usage control (orchestrator): one video at a time by default (`audit.max_parallel`, 1-2 on a Claude Pro plan), at most 3 ready; **R45 light generator**: few images (sheets once; gridded frames only in windows with action or doubt), group commands, do not reread, <= 20 calls; the number of audits per video is set in `project.json` -> `audit.max_audits` (recommended default: ONE full audit with Opus at high effort; R47); replies <= 10 lines; R46/R56 speed and savings.
+- **R47b** Last audit's fidelity below `audit.offer_extra_below` (default 80 %): after the fixes, ASK the user about ONE more audit (full if < 60 % or the key action failed, else delta); command shown by `tools/estado.py <id>`; offer it once per video.
 
 ## 9. Delivery
 - **R17** First delivery: title (in the user's language and English), prompt, risk table with plan B, and editing-step notes (no music or text). Corrections without a title.

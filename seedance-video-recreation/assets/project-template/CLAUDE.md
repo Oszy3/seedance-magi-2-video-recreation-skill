@@ -49,3 +49,5 @@ The lead model is set in `model.json`; the generator is a cheaper model (`tools:
 Tests: only the affected module (`py -W ignore -m unittest tests.test_ciclo`; three tests of the `Cola` class were failing at the time of writing). `evidencia/` is in `.gitignore`. The cycle is run by the lead agent (no hook enforces it). Changes in `.claude/agents/*.md` apply only when a new session starts. The lint does not see the video; automatic measurement is indicative; the blind phase depends on the auditor's instruction. More limits: `referencia-historica.md`.
 
 **Defaults from the original project that you can change:** wardrobe and hair rules for specific roles (e.g. teacher/librarian) and the preference for United States equivalents of foreign content are the original project's tastes, kept as defaults; tell Claude if you want something different.
+
+**Extra audit.** If the last audit's fidelity is below `audit.offer_extra_below` in `project.json` (default 80 %), apply the fixes and ask the user whether to run ONE more audit; `py tools/estado.py <id>` shows the command.

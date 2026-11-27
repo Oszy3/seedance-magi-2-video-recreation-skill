@@ -40,6 +40,7 @@ What goes in the editing app instead of the generation (CapCut or similar): the 
 - **User orders vs observed:** what is in the prompt because the user asked for it although the original differs.
 - **Generator decisions** that change the original because of a rule (e.g. a foreign sign adapted to the user's audience).
 - **Not re-audited:** every change made after the last audit, in one line ("audited once; these later changes were not re-audited").
+- **Extra audit offer** (only when the status card shows it): fidelity below the threshold → ask whether to run one more audit, with the recommended kind (full or delta) and that it uses more of their plan.
 - **Open questions** (`PUNTOS PARA EL USUARIO`): one line each, with the options and the recommended one marked; use a selection box if the interface has one.
 
 ## Example (shortened)
