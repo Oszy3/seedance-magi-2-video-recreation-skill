@@ -31,7 +31,7 @@ jobs:
       - name: Set up a project from the skill
         shell: bash
         run: |
-          S=seedance-magi-video-recreation
+          S=seedance-magi-2-video-recreation
           P="$RUNNER_TEMP/project"
           mkdir -p "$P"
           cp -r $S/scripts/tools $S/scripts/tests "$P"/

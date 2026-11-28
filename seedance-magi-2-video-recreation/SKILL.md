@@ -1,5 +1,5 @@
 ---
-name: seedance-magi-video-recreation
+name: seedance-magi-2-video-recreation
 description: "Complete workflow to recreate short viral videos (TikTok, Reels, Shorts) with Seedance 2.5 (Higgsfield, Dreamina, CapCut, BytePlus…) or MAGI-2 (Sand.ai, open weights, ComfyUI…) starring the user's own model or character: extract evidence from the original video (frames, transcript, camera, audio, optional Gemini witness), write the prompt in English with rules proven over 20+ batches, lint it, audit it blind with an Opus agent, fix it and deliver it with a risk table. Includes the Python tools, the generator and auditor agents, a library of 600+ real mistakes, configurable audits for Claude Pro and larger plans, and how to run large batches across sessions. Use it whenever someone wants to recreate, copy, remake or replicate a video with Seedance, MAGI-2 or a similar AI video engine using their model or reference character, prepare a batch of videos, audit or fix a recreation prompt, measure a prompt's fidelity to the original, or set this project up in a new folder, even if they don't name the skill."
 ---
 
