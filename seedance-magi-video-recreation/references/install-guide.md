@@ -59,6 +59,6 @@ Check the setup: `python3 -m unittest discover -s tests -t .` (all tests should 
 
 ## Values to review
 
-- `project.json`: working language (`user_language`: `en`, `es`…), number of audits, auditor model and effort, spot-audit model, videos in parallel, longest clip (see `usage-and-plans.md`).
+- `project.json`: video engine (`video.engine`: `seedance-2.5` or `magi-2`, see `engines.md`), working language (`user_language`: `en`, `es`…), number of audits, auditor model and effort, spot-audit model, videos in parallel, longest clip (see `usage-and-plans.md`).
 - `tools/resultados.py`: folder where your generated videos are downloaded (default `~/Downloads`).
 - `CLAUDE.md`: your language and how you commit.

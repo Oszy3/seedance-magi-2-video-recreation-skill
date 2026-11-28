@@ -1,5 +1,5 @@
 <!-- Full detailed procedure (the long version of the project's CLAUDE.md). It is NOT loaded automatically: consult it by section (grep -n) when you need a detail that CLAUDE.md summarizes. -->
-# Workflow: video-recreation prompts (Seedance, on Higgsfield or any other platform)
+# Workflow: video-recreation prompts (Seedance 2.5 or MAGI-2, on any platform)
 
 This project is a working session, not an application. The user may speak any language; Claude answers in it; the prompts are written in English.
 

@@ -1,4 +1,4 @@
-# Compact rules for the generator (Seedance, on Higgsfield or any other platform)
+# Compact rules for the generator (Seedance 2.5 or MAGI-2, on any platform; "Seedance" in a rule = the video engine)
 
 Summary of `reglas-vigentes.md` (which prevails). English sentences in quotes are copied AS IS. Detail: `grep -n "R55" reglas-vigentes.md`. Prompts are written in English; the user reads Spanish (or their own language) summaries. Some rules below are defaults from the original project (wardrobe, audience, model look) that the user can change.
 
@@ -22,7 +22,7 @@ Summary of `reglas-vigentes.md` (which prevails). English sentences in quotes ar
 - Up to 9 references (if there is an environment reference, drop one of the model's). First frame: `in the very first frame…`. Slow motion in the prompt slows everything: avoid it (R41).
 
 ## 2. Duration and trimming
-- **R5** The clip can be as long as the Seedance platform allows, set in `project.json` -> `video.max_clip_seconds` (default **30 s**; 9:16, 1080p, Audio On). Never split into parts unless the user asks (E17). Shorter original: its duration rounded (6.0 s -> 6 s), no padding. If the trim leaves someone about to speak or a gesture half done, end on a neutral, cheerful pose. A duration longer than the limit is only possible with the user's authorization: `evidencia/<id>/duracion-autorizada.txt` with the seconds.
+- **R5** The clip can be as long as the platform allows, set in `project.json` -> `video.max_clip_seconds` (default **30 s** for Seedance 2.5, **10 s** for MAGI-2; 9:16, 1080p, Audio On). Never split into parts unless the user asks (E17). Shorter original: its duration rounded (6.0 s -> 6 s), no padding. If the trim leaves someone about to speak or a gesture half done, end on a neutral, cheerful pose. A duration longer than the limit is only possible with the user's authorization: `evidencia/<id>/duracion-autorizada.txt` with the seconds.
 - **R34** Original longer than the limit: propose and apply a trim to the limit, removing only what is dispensable (inventing nothing), and declare it with times; if it is unclear what to cut, ASK.
 - **R44** Original just over a round number of seconds (e.g. 8.19 s): drop the trailing tenths, 0-8.0 s, `duracion-autorizada.txt` = `8`, without asking; if it clearly exceeds that, ask; otherwise R34 applies.
 - **E9** Duration = original rounded; Timeline from 0.0 to the duration; no gaps and no large overlaps.
@@ -115,7 +115,7 @@ Summary of `reglas-vigentes.md` (which prevails). English sentences in quotes ar
 
 ## 9. Delivery
 - **R17** First delivery: title (in the user's language and English), prompt, risk table with plan B, and editing-step notes (no music or text). Corrections without a title.
-- **R60** Deliver the final prompt in the chat inside ONE fenced code block (only the text to paste into Seedance) plus the path `prompts/<id>.md`; status, decisions, risks and unverifiable items go outside the block. Later edits: "before -> now" lines, and the whole block again when the new version is final. With the optional panel (`references/optional-panel.md`), they can also copy it there.
+- **R60** Deliver the final prompt in the chat inside ONE fenced code block (only the text to paste into the video engine) plus the path `prompts/<id>.md`; status, decisions, risks and unverifiable items go outside the block. Later edits: "before -> now" lines, and the whole block again when the new version is final. With the optional panel (`references/optional-panel.md`), they can also copy it there.
 - **R61** Voices that do not come from anyone on screen = song/voice-over added in editing: they are not written (no voice-over and no audience reaction); only game/ambient sounds. If an audience "ooh" is clearly audible and tied to an on-screen event, it goes in. A middle finger in the original is kept (user exception to E16; declare the risk and plan B).
 - **R55** For changes: edit only what changes, lint, state phrases as before -> now; when final, paste the full block again (R60) and the status card (`tools/estado.py <id>`).
 

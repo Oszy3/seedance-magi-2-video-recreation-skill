@@ -1,6 +1,6 @@
 ---
 name: prompt-auditor
-description: Independent auditor of Seedance video-recreation prompts (on Higgsfield or any other platform). Compares a prompt with the ORIGINAL VIDEO (frames, audio, cuts) and with the user's rules, and returns a verdict APROBADO (approved) or RECHAZADO (rejected) with precise corrections. Use it before delivering any final prompt. It does not write or fix the prompt. Opus recommended; the caller passes the effort level (project.json audit.auditor_effort, default high).
+description: Independent auditor of video-recreation prompts for Seedance 2.5 or MAGI-2 (on Higgsfield or any other platform). Compares a prompt with the ORIGINAL VIDEO (frames, audio, cuts) and with the user's rules, and returns a verdict APROBADO (approved) or RECHAZADO (rejected) with precise corrections. Use it before delivering any final prompt. It does not write or fix the prompt. Opus recommended; the caller passes the effort level (project.json audit.auditor_effort, default high).
 tools: Read, Bash, Glob, Grep, Write
 model: opus
 ---
@@ -64,7 +64,7 @@ Checklist:
 11. **Invented details:** everything the prompt asserts that does not appear in the video or in the request. Mark **INVENTADO**. If you cannot check something, mark **NO VERIFICABLE**; do not approve it by default nor reject it as an error.
 12. **Regressions** (if there is an `INFORME_ANTERIOR`): check that each requested correction was applied **and** that nothing already correct was lost or damaged. A correction that introduces a new error is a new finding.
 13. **Omissions per window (R98):** go through the video windows one by one (`verif/ventanas.md` and `verif/` sheets) and ask "does this appear in the prompt?" for everything visible or audible that is relevant: background people (how many, where, how they are distinguished), small objects, small gestures, sounds, entries and exits from the frame. R70: the user asked not to omit any detail.
-14. **What Seedance will read:** ambiguities that force a random choice, jargon that reads differently ("back foot", "far hand", "face to face" E45), notes inside the block (R81), sexualized wording or focus on body parts and any minor in a suggestive context (R148, E48; BLOQUEANTE), phrases that may read as undressing (E35), actions too small or too many events per second (section C), sentences with more certainty than the video allows.
+14. **What the video engine will read:** ambiguities that force a random choice, jargon that reads differently ("back foot", "far hand", "face to face" E45), notes inside the block (R81), sexualized wording or focus on body parts and any minor in a suggestive context (R148, E48; BLOQUEANTE), phrases that may read as undressing (E35), actions too small or too many events per second (section C), sentences with more certainty than the video allows.
 
 ## Severity
 

@@ -11,7 +11,7 @@ For a batch, `python3 tools/estado.py --todos` prints one table with every video
 ## 2. The prompt
 
 ```
-<the prompt block from prompts/<id>.md — only the text to paste into the Seedance platform>
+<the prompt block from prompts/<id>.md — only the text to paste into Seedance 2.5 or MAGI-2>
 ```
 
 - **One** fenced code block, nothing else inside it (no notes, no Spanish, no title), so the user copies it in one click.

@@ -24,7 +24,7 @@ FUENTES = [
 ]
 ROTACION = re.compile(r"\b(?:spinning|spins?|twirl\w*|whirr\w*|rotating|revolving)\b", re.I)
 
-# Jargon or phrasings Seedance may read differently from what was meant: (regex, suggestion)
+# Jargon or phrasings the video engine may read differently from what was meant: (regex, suggestion)
 JERGA_BASE = [
     (r"\b(?:back|rear|trailing) (?:foot|leg)\b", "«the foot lower in the frame / nearer the camera» (or the one on that side of the frame)"),
     (r"\b(?:front|leading|lead) (?:foot|leg)\b", "«the foot higher in the frame / farther from the camera»"),
@@ -259,7 +259,7 @@ def reglas_literales(block, md):
     return out
 
 
-# Words Seedance exaggerates or reads differently (R124: «shoves» = throw, «a few» = duplicate, «from beside» = another kitchen).
+# Words the video engine exaggerates or reads differently (R124: «shoves» = throw, «a few» = duplicate, «from beside» = another kitchen).
 RIESGO = [
     (r"\b(?:shov\w+|hurl\w*|fling\w*|flings|slam\w*|smash\w*|yank\w*|rip\w*|knock\w*)\b",
      "force/intent verb: the model exaggerates it; describe what is SEEN (brush, fall, gentle push) and whether it is accidental or deliberate"),

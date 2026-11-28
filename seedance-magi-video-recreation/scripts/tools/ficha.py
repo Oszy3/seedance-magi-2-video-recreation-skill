@@ -50,7 +50,7 @@ Status: DRAFT   (change to READY when A and B are complete and `py tools/ficha.p
 
 ### A7. Pace and risk words
 - Pace of the original (natural / fast / slow speed) and at which second the action starts: <…>
-- Words Seedance may misread (force verbs, "a few", "large", "beside", "side"…) and how I write them: <…>
+- Words the video engine may misread (force verbs, "a few", "large", "beside", "side"…) and how I write them: <…>
 
 ### A9. Limit action (jump, grab, dunk, hanging from a hoop/bar; R130)  [write "n/a" if there is none]
 - What the body does and where it ends up relative to the object, measured at the peak and at the moment of contact/hanging (grid, % of frame height): hoop/object height <…> · head <…> · hand/grip <…> · feet <…> · feet above the floor in body heights <…> · body height in frame <…>

@@ -24,6 +24,6 @@ They watch the video and judge by eye: the story, where the camera is in real-li
 - Critiques pasted from other AIs (often working blind) are checked against frames and rules before applying them.
 
 ## Deliveries
-- In the user's language. The final prompt goes in the chat in one copyable code block (only the text to paste into Seedance) plus its file path; long reports stay in files. (The original project used a status panel to copy prompts from; without one, the code block is the way.)
+- In the user's language. The final prompt goes in the chat in one copyable code block (only the text to paste into the video engine) plus its file path; long reports stay in files. (The original project used a status panel to copy prompts from; without one, the code block is the way.)
 - Always say what was audited, what changed afterwards without re-audit, and what remains to be checked by ear.
 - When closing a session ("save the state"): update the handover file, add new rules with their ID, record mistakes and commit once per delivery.

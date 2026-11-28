@@ -1,12 +1,12 @@
 # The lead model
 
-In every video the user's model (a character defined by reference images) replaces the original lead and performs the main actions; everything else stays exactly as in the original. Identity (face, hair, body) comes from the **reference images** uploaded to the Seedance platform, not from the text. The prompt only fixes what the images cannot guarantee.
+In every video the user's model (a character defined by reference images) replaces the original lead and performs the main actions; everything else stays exactly as in the original. Identity (face, hair, body) comes from the **reference images** uploaded to the video platform (with MAGI-2: the start image), not from the text. The prompt only fixes what the images cannot guarantee.
 
 ## What to ask the user first
 
 1. The model's name (used in the prompt and in lines where the original names the lead).
 2. The apparent age, always written the same way: "a young woman of about {EDAD}".
-3. How the platform refers to the character or images (on Higgsfield: a saved character `@name` and `@Image N` references; other platforms use other syntax — ask).
+3. How the platform refers to the character or images (on Higgsfield: a saved character `@name` and `@Image N` references; other platforms use other syntax — ask; MAGI-2 takes one start image and no `@` references, see `engines.md`).
 4. Her hair color in the references (never written in the prompt; used so other women in the scene get different colors).
 5. Whether they want a fixed body sentence or a fixed nails/rings sentence.
 6. The target audience (country/culture): foreign elements are adapted to a local equivalent even if not asked.

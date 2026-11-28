@@ -1,6 +1,6 @@
 # Usage policy
 
-This skill helps recreate short videos with Seedance using **your own model or character**. Use it responsibly. Claude, when using the skill, follows these rules and will decline or stop work that breaks them.
+This skill helps recreate short videos with Seedance 2.5 or MAGI-2 using **your own model or character**. Use it responsibly. Claude, when using the skill, follows these rules and will decline or stop work that breaks them.
 
 ## Consent and identity
 
@@ -16,7 +16,7 @@ This skill helps recreate short videos with Seedance using **your own model or c
 
 ## Platform rules and content moderation
 
-- Follow the terms of service of your Seedance platform and of every platform where you publish.
+- Follow the terms of service of your video platform (Seedance, MAGI-2 or any host) and of every platform where you publish.
 - **Content filters are respected, not bypassed.** If a generation is flagged or blocked, the skill tells you and offers to change the content (a different outfit, pose or joke) or to leave that video out. It does not reword the same content to get it past the filter.
 
 ## Copyright

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Blind reader (R124): a cheap agent reads ONLY the prompt block (no video, no evidence, no notes) and answers a fixed
 questionnaire about the scene it would draw. The answers are compared with layer A of the scene sheet: if it "draws a
-different kitchen", the prompt is fixed before spending an Opus audit. It simulates how Seedance will read the prompt
+different kitchen", the prompt is fixed before spending an Opus audit. It simulates how the video engine (Seedance/MAGI-2) will read the prompt
 without spending Higgsfield credits.
 
 Usage:

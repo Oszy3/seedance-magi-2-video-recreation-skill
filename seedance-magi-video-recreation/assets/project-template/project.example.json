@@ -1,0 +1,17 @@
+{
+  "_comment": "Copy as project.json in the project root. Defaults are tuned for a Claude Pro plan: one full audit per video with Opus at high effort, one video at a time. user_language: the language Claude uses with you (\"en\", \"es\" or any other); prompts are always written in English. video.engine: \"seedance-2.5\" or \"magi-2\" (the same prompt works in both); video.max_clip_seconds: longest clip your platform accepts (remove the line to use the engine default: 30 s for Seedance 2.5, 10 s for MAGI-2).",
+  "audit": {
+    "max_audits": 1,
+    "auditor_model": "opus",
+    "auditor_effort": "high",
+    "spot_model": "opus",
+    "spot_effort": "high",
+    "max_parallel": 1,
+    "offer_extra_below": 80
+  },
+  "video": {
+    "engine": "seedance-2.5",
+    "max_clip_seconds": 30
+  },
+  "user_language": "en"
+}

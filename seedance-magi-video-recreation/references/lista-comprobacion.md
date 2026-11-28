@@ -39,7 +39,7 @@ Complete it **before** launching `ciclo.py brief`. It comes from real failures i
 4. Only then `snapshot` (lint) and `brief`.
 
 ## F. How the generator model interprets it (R88; lessons from real results; review BEFORE delivering)
-Usage credits are limited: the first prompt must come out right. These checks do not come from looking at the video but from how Seedance reads the text:
+Usage credits are limited: the first prompt must come out right. These checks do not come from looking at the video but from how the video engine (Seedance, MAGI-2) reads the text:
 - [ ] **Quantified scale and framing:** % of the height the whole figure occupies, % of the height for ceiling / wall / floor, relative size of objects and secondary animals, and camera distance ("about five meters back, wide view"). Without this the generator tightens the shot and the setting "feels small".
 - [ ] **Garment length with body anchors, not measurements:** "mid-thigh, about halfway between hips and knees", "ends at the knee"... Tested: "a hand's width above the knees" + wide flare → a miniskirt that shows everything; "ends at her knees" + heavy fabric "hangs straight" → down to the ankles. Do not combine length with fall or flare adjectives that push it to the other extreme.
 - [ ] **What the user wants to see outranks "avoiding the risk":** if a result came out wrong, fix it without changing the underlying idea (e.g. a short skirt that hints); if it has to be touched, ask first.
